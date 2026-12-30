@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shufflenook",
+  "compatibility_date": "2026-12-01",
+  // Static files only for now. Accounts would add a "main" Worker and a D1 binding here.
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

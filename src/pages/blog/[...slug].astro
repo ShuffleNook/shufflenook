@@ -1,0 +1,34 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getPosts, showDate } from '../../posts';
+
+export async function getStaticPaths() {
+  return (await getPosts()).map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+const { post } = Astro.props;
+const { title, description, date, updated } = post.data;
+const { Content } = await render(post);
+---
+<Base title={`${title} | ShuffleNook`} description={description} type="article">
+<article>
+<div class="in top"><a href="/blog">All posts</a><h1>{title}</h1>
+<p>{showDate(date)}{updated && `, updated ${showDate(updated)}`}</p></div>
+<div class="page"><div class="in body"><Content /><a class="go" href="/solitaire">Play solitaire</a></div></div>
+</article>
+</Base>
+<style>
+.top,.body{max-width:calc(700px + max(40px,8vw))}
+.top{padding-block:16px 36px}
+.top a{display:inline-block;padding:10px 0}
+h1{font-size:clamp(36px,6vw,52px);margin:6px 0 14px}
+.page{background:var(--card);color:var(--ink);padding-block:36px 72px;border-top:10px solid var(--felt)}
+.body{font-size:18px;line-height:1.65}
+.body :global(h2){font-size:30px;margin:44px 0 12px}
+.body :global(p){max-width:none;margin:0 0 18px}
+.body :global(ul),.body :global(ol){padding-left:24px;margin:0 0 18px}
+.body :global(li){margin-bottom:8px}
+.body :global(img){display:block;width:100%;height:auto;border-radius:12px;margin:24px 0}
+.body :global(:focus-visible){outline-color:#a81f30}
+.go{display:inline-flex;align-items:center;min-height:54px;padding:8px 28px;margin-top:20px;border-radius:10px;background:var(--felt);color:#fff;font-weight:700;text-decoration:none}
+</style>

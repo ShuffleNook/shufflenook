@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getPosts, showDate } from '../../posts';
+const posts = await getPosts();
+---
+<Base title="Blog | ShuffleNook" description="How to play classic card and board games, tips for winning, and news from ShuffleNook.">
+<div class="in top"><h1>Blog</h1><p>How to play, how to win, and what's new at the table.</p></div>
+<div class="page"><div class="in">
+{posts.map((p) => (
+<a href={`/blog/${p.id}`}>
+<time datetime={p.data.date.toISOString().slice(0, 10)}>{showDate(p.data.date)}</time>
+<h2>{p.data.title}</h2>
+<p>{p.data.description}</p>
+</a>
+))}
+</div></div>
+</Base>
+<style>
+.top{padding-block:24px 40px}
+h1{font-size:clamp(40px,6vw,56px)}
+.top p{margin-top:10px;font-size:19px}
+.page{background:var(--card);color:var(--ink);padding-block:16px 72px;min-height:50vh;border-top:10px solid var(--felt)}
+.page a{display:block;padding:28px 0;border-bottom:1px solid #dfd6c3;text-decoration:none}
+.page a:hover h2{text-decoration:underline}
+.page :focus-visible{outline-color:#a81f30}
+time{font-size:15px;color:#5b5449}
+h2{font-size:clamp(27px,4vw,36px);margin:6px 0 10px}
+</style>
