@@ -36,7 +36,7 @@ const totals = versus ? [['won', 'Won'], ['lost', 'Lost'], ['drawn', 'Drawn'], [
 <slot name="settings" />
 {cards && <label>When I tap a card<select id="tap"><option value="auto">Play its best move</option><option value="choose">Let me choose where it goes</option></select></label>}
 <details><summary>Keyboard shortcuts</summary>
-<dl class="keys"><dt>Arrows</dt><dd>Move around the table</dd>{cards && <><dt>Enter</dt><dd>Play a card's best move</dd><dt>Space</dt><dd>Pick a card up, then arrows and Enter to place it</dd><dt>Esc</dt><dd>Put it back</dd></>}<slot name="keys" /><dt>U</dt><dd>Undo</dd><dt>H</dt><dd>Hint</dd><dt>N</dt><dd>New game</dd><dt>M</dt><dd>Menu</dd></dl></details>
+<dl class="keys"><dt>Arrows</dt><dd>Move around the table</dd>{cards && <><dt>Enter</dt><dd>Play a card's best move</dd><dt>Space</dt><dd>Pick a card up, then arrows and Enter to place it</dd><dt>Esc</dt><dd>Put it back</dd></>}<slot name="keys" /><dt>U</dt><dd>Undo</dd><dt data-hint-key>H</dt><dd data-hint-key>Hint</dd><dt>N</dt><dd>New game</dd><dt>M</dt><dd>Menu</dd></dl></details>
 <div id="this-deal"><h3>Deal <span id="this-number"></span></h3><button id="copy">Copy a link to this deal</button></div>
 <div id="install"><h3>Play offline</h3><p>On iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen. In other browsers, look for Install in the browser menu.</p><button>Install ShuffleNook</button></div>
 <button class="go" id="close-menu" style="margin-top:18px">Back to the game</button>

@@ -3,7 +3,7 @@
 import { isDealNumber, MAX_DEAL } from './cards.ts';
 import { HintRequest } from './hint-request.ts';
 import { setUpInstall } from './install.ts';
-import { clock, parseStats, winRate, withBest } from './stats.ts';
+import { clock, parseStats, winRate, withBest, type Stats } from './stats.ts';
 import { LAST_GAME_KEY, read, write } from './storage.ts';
 
 export interface GameState {
@@ -46,7 +46,7 @@ export interface GameSpec<G extends GameState, M, S> {
   surface(board: HTMLElement, controls: Controls<G, M>): Surface<G, S>;
   saveKey: string;
   /** Games that vary a lot in difficulty can keep separate stats */
-  statsKey: string | ((game: G) => string);
+  statsKey: string | ((game: G) => string | null); // null for games that don't count, such as two people taking turns
   load(): G | null;
   toSave(game: G): unknown;
   /** A deal number to use when the player doesn't ask for one */
@@ -62,6 +62,8 @@ export interface GameSpec<G extends GameState, M, S> {
   isDraw?(game: G): boolean;
   /** Only needed if there can be moves that aren't the player's to take back */
   canUndo?(game: G): boolean;
+  /** Leave out if hints are always allowed. The button goes away when they aren't. */
+  canHint?(game: G): boolean;
   /** Open the New game box when there's no game in progress, for games with a choice that shouldn't be made for the player */
   askFirst?: boolean;
   /** The other side's move, or null if it's the player's turn or the signal stopped it */
@@ -115,11 +117,13 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   // ---- Playing ----
 
   const over = () => (spec.isOver ?? spec.isWon)(game);
+  const canHint = () => spec.canHint?.(game) ?? true;
   let replying: AbortController | null = null;
   // Nothing is saved until the player has picked a game, so a saved game is always one they started
   const save = () => { if (!asking) write(spec.saveKey, spec.toSave(game)); };
   const statsKey = () => (typeof spec.statsKey === 'string' ? spec.statsKey : spec.statsKey(game));
-  const stats = () => parseStats(read(statsKey()));
+  const stats = () => { const key = statsKey(); return parseStats(key === null ? null : read(key)); };
+  const writeStats = (s: Stats) => { const key = statsKey(); if (key !== null) write(key, s); };
 
   function show(next: G, animate = true) {
     hints.cancel(); // whatever it was looking at has changed
@@ -130,6 +134,8 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     $('moves').textContent = String(game.moves);
     $('time').textContent = clock(game.seconds);
     $<HTMLButtonElement>('undo').disabled = !(spec.canUndo?.(game) ?? game.log.length) || over() || finishing;
+    $('hint').hidden = !canHint();
+    for (const el of menu.querySelectorAll<HTMLElement>('[data-hint-key]')) el.hidden = !canHint();
     $('finish').hidden = finishing || !spec.canFinish(game);
     save();
     if (spec.reply && !over() && !asking) void waitForReply(spec.reply);
@@ -147,7 +153,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     if (!next) return;
     if (!next.counted) {
       const s = stats();
-      write(statsKey(), { ...s, played: s.played + 1 });
+      writeStats({ ...s, played: s.played + 1 });
       next = { ...next, counted: true };
     }
     write(LAST_GAME_KEY, location.pathname.replace(/^\/|\.html$/g, '')); // for the home page's Play button
@@ -163,7 +169,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     let s = stats();
     if (how === 'won') s = withBest(s, game.seconds);
     if (!game.wonCounted) s = { ...s, [how]: s[how] + 1 };
-    write(statsKey(), s);
+    writeStats(s);
     game = { ...game, wonCounted: true };
     finishing = false;
     save();
@@ -248,7 +254,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     $('keep').textContent = done ? 'Close' : 'Keep playing';
     dealInput.value = link ? String(link.number) : '';
     $('deal-error').hidden = true;
-    $('new-stats').hidden = !done;
+    $('new-stats').hidden = !done || statsKey() === null;
     fillStats($('new-stats'));
     if (!newDialog.open) newDialog.showModal();
   }
@@ -265,6 +271,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   }
 
   function openMenu() {
+    $('menu-stats').hidden = statsKey() === null;
     fillStats($('menu-stats'));
     $('this-deal').hidden = game.number === null;
     $('this-number').textContent = String(game.number);
@@ -307,7 +314,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     if (ev.ctrlKey || ev.metaKey) {
       if (key === 'z') { ev.preventDefault(); takeBack(); }
     } else if (key === 'u') takeBack();
-    else if (key === 'h') void showHint();
+    else if (key === 'h') { if (canHint()) void showHint(); }
     else if (key === 'n') { ev.preventDefault(); openNew(); }
     else if (key === 'm' || key === '?') openMenu();
     else if (!finishing && !over()) table.key?.(key);

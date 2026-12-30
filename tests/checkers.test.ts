@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boardAfter, columnOf, count, isJump, legalMoves, movesFor, opposite, play, replay, result, rowOf, squareAt, start, type Board, type Move, type Piece, type Position, type Side } from '../src/games/checkers/engine.ts';
-import { canUndo, fromSave, makeMove, newGame, toSave, undo, type Game } from '../src/games/checkers/game.ts';
+import { canUndo, fromSave, isHere, makeMove, newGame, toSave, undo, type Game } from '../src/games/checkers/game.ts';
 import { step } from '../src/games/checkers/path.ts';
 import { choose, SKILLS, type Skill } from '../src/games/checkers/player.ts';
 
@@ -208,4 +208,27 @@ test('turning the board around swaps the two sides', () => {
     assert.equal(opposite(opposite(s)), s);
     assert.deepEqual([rowOf(opposite(s)), columnOf(opposite(s))], [7 - rowOf(s), 7 - columnOf(s)]);
   }
+});
+
+test('two players: both sides move here, and undo takes back one move', () => {
+  let g = newGame(1, -1, 'friend');
+  for (let n = 1; n <= 7; n++) {
+    assert.ok(isHere(g));
+    g = makeMove(g, legalMoves(g.pos)[0])!;
+    assert.equal(g.moves, n, 'both sides count');
+  }
+  assert.deepEqual(undo(g)!.log, g.log.slice(0, 6));
+  assert.equal(undo(g)!.pos.turn, 1);
+  let back = g;
+  while (canUndo(back)) back = undo(back)!;
+  assert.equal(back.log.length, 0);
+  assert.deepEqual(fromSave(store(toSave(g))), g);
+});
+
+test('saves from before there were two players are against the computer', () => {
+  const { opponent, ...old } = store(toSave(played(12)));
+  assert.equal(opponent, 'computer');
+  assert.equal(fromSave(old)!.opponent, 'computer');
+  assert.equal(fromSave({ ...old, opponent: 'nobody' }), null);
+  assert.ok(isHere(newGame(1, 1)) && !isHere(newGame(1, -1)), "red moves first, so white waits for the computer");
 });

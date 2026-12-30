@@ -91,7 +91,7 @@ Give `runPage` a `surface`, which draws the game and turns taps and keys into mo
 
 ### Games against the computer
 
-A game's `reply` finds the other side's move, and `isOver` says when it has been won, lost or drawn. In checkers, the computer thinks in a worker so the board stays smooth.
+A game's `reply` finds the other side's move, and `isOver` says when it has been won, lost or drawn. In checkers, the computer thinks in a worker so the board stays smooth. With two players on one device, `reply` has nothing to do, because both sides' moves come from the table. A player somewhere else would be another kind of `reply`, one that waits for a move to arrive.
 
 3D boards load only on the page that needs them. Always offer a way to play without 3D too: `src/games/checkers/table.ts` keeps a button on every square, which also makes the game work with keyboards and screen readers.
 

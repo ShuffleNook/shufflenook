@@ -3,12 +3,14 @@ import { runPage } from '../shared/page.ts';
 import { clock } from '../shared/stats.ts';
 import { read } from '../shared/storage.ts';
 import { result, type Move, type Side } from './engine.ts';
-import { canUndo, fromSave, isLevel, makeMove, newGame, toSave, undo, type Game } from './game.ts';
+import { canUndo, fromSave, isHere, isLevel, makeMove, newGame, toSave, undo, type Game } from './game.ts';
 import { SAVE_KEY, STATS_KEYS } from './keys.ts';
 import { BEST, SKILLS } from './player.ts';
 import { CheckersTable } from './table.ts';
 import { think } from './think.ts';
 
+/** The Two players button. The computer's levels are 1 to 3. */
+const FRIEND = 4;
 const LEVELS = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 const WINNER = { red: 1, white: -1, draw: 0 };
 const outcome = (g: Game) => { const how = result(g.pos); return how && WINNER[how] * g.side; };
@@ -27,7 +29,7 @@ runPage<Game, Move, Move>({
     return new CheckersTable(board, controls);
   },
   saveKey: SAVE_KEY,
-  statsKey: (g) => STATS_KEYS[g.level],
+  statsKey: (g) => (g.opponent === 'friend' ? null : STATS_KEYS[g.level]),
   load() {
     const saved = fromSave(read(SAVE_KEY));
     if (saved) choose(saved.side);
@@ -35,14 +37,15 @@ runPage<Game, Move, Move>({
   },
   toSave,
   random: () => 1, // there are no deals to pick from
-  create: (_, level) => newGame(isLevel(level) ? level : 1, chosen()),
-  variant: (g) => g.level,
-  restart: (g) => newGame(g.level, g.side),
+  create: (_, level) => (level === FRIEND ? newGame(1, chosen(), 'friend') : newGame(isLevel(level) ? level : 1, chosen())),
+  variant: (g) => (g.opponent === 'friend' ? FRIEND : g.level),
+  restart: (g) => newGame(g.level, g.side, g.opponent),
   move: makeMove,
   undo,
   canUndo,
+  canHint: (g) => g.opponent === 'computer', // hints would be unfair between two people
   askFirst: true,
-  isWon: (g) => outcome(g) === 1,
+  isWon: (g) => g.opponent === 'computer' && outcome(g) === 1,
   isOver: (g) => outcome(g) !== null,
   isDraw: (g) => outcome(g) === 0,
   canFinish: () => false,
@@ -51,22 +54,22 @@ runPage<Game, Move, Move>({
   parseHash: () => null,
 
   async reply(g, signal) {
-    if (g.pos.turn === g.side) return null;
+    if (isHere(g)) return null;
     // Think while the player's move is still being shown, then take a moment so it's easy to follow
     const last = g.log.at(-1);
     const [move] = await Promise.all([think(g.pos, SKILLS[g.level], signal), pause(last ? 350 + 330 * (last.length - 1) : 900)]);
     return move;
   },
   async hint(g, signal) {
-    if (g.pos.turn !== g.side) return {};
+    if (!isHere(g)) return {};
     const move = await think(g.pos, BEST, signal);
     return move && { spot: move };
   },
   text: {
-    newGame: 'Pick a color, then how well the computer plays.',
+    newGame: 'Play the computer or a friend. Red goes first.',
     stats: (g) => `On ${LEVELS[g.level]}`,
-    over: (g) => (outcome(g) === 1 ? 'You won!' : { red: 'Red wins', white: 'White wins', draw: "It's a draw" }[result(g.pos)!]),
-    won: (g) => (result(g.pos) === 'draw' ? 'Nobody was getting anywhere. ' : '') + `That was ${LEVELS[g.level]}, in ${clock(g.seconds)} and ${g.moves} ${g.moves === 1 ? 'move' : 'moves'}.`,
+    over: (g) => (g.opponent === 'computer' && outcome(g) === 1 ? 'You won!' : { red: 'Red wins', white: 'White wins', draw: "It's a draw" }[result(g.pos)!]),
+    won: (g) => (result(g.pos) === 'draw' ? 'Nobody was getting anywhere. ' : '') + (g.opponent === 'friend' ? 'That took ' : `That was ${LEVELS[g.level]}, in `) + `${clock(g.seconds)} and ${g.moves} ${g.moves === 1 ? 'move' : 'moves'}.`,
     link: () => '',
   },
 });
