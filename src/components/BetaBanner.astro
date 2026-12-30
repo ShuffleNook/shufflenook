@@ -1,0 +1,35 @@
+---
+// Shows on previews only. astro.config.mjs works out __PREVIEW__ from the branch being built.
+interface Props {
+  /** One slim row for game pages, with the explanation a tap away */
+  slim?: boolean;
+}
+const { slim = false } = Astro.props;
+const FEEDBACK = 'https://github.com/ShuffleNook/shufflenook/issues/new/choose';
+const LIVE = 'https://shufflenook.com/';
+---
+{__PREVIEW__ && (
+  <aside class:list={['beta', { slim }]} aria-label="Beta">
+    {slim ? (
+      <details>
+        <summary>Beta: separate saves</summary>
+        <p>You're trying the ShuffleNook beta. Games and stats are saved here on their own. They won't show up on shufflenook.com, and the ones there won't show up here.</p>
+      </details>
+    ) : (
+      <p><strong>You're trying the ShuffleNook beta.</strong> New things show up here first, so some may be rough. Games and stats are saved separately: what you play here won't show up on shufflenook.com, and what you play there won't show up here.</p>
+    )}
+    <div><a href={FEEDBACK}>{slim ? 'Feedback' : 'Send feedback'}</a><a href={LIVE}>{slim ? 'Live site' : 'Go to the live site'}</a></div>
+  </aside>
+)}
+<style>
+.beta{background:#f3e7cf;color:#1b1b22;font:15px/1.45 system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 28px;padding:12px max(20px,4vw)}
+p{margin:0;max-width:78ch}
+div{display:flex;gap:22px}
+a{display:inline-flex;align-items:center;min-height:44px;color:#7d1420;font-weight:600}
+.beta :focus-visible{outline:3px solid #7d1420;outline-offset:2px}
+.slim{position:relative;z-index:950;flex-wrap:nowrap;padding:0 14px;gap:12px;font-size:14px}
+.slim a{min-height:40px;white-space:nowrap}
+.slim div{gap:16px}
+summary{display:list-item;min-height:0;margin:0;padding:10px 0;line-height:20px;font-weight:600;white-space:nowrap;cursor:pointer}
+.slim p{position:absolute;inset:100% 0 auto;padding:4px 14px 14px;background:#f3e7cf;box-shadow:0 8px 14px #0005;max-width:none;font-size:15px}
+</style>

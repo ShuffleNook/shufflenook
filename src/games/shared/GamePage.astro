@@ -1,5 +1,6 @@
 ---
 // The page every card game shares. The game's own script goes in the main slot.
+import BetaBanner from '../../components/BetaBanner.astro';
 import Head from '../../components/Head.astro';
 import CardSymbols from './CardSymbols.astro';
 import '../../styles/fonts.css';
@@ -11,6 +12,7 @@ const { name, title, description, guide, score = false } = Astro.props;
 <html lang="en">
 <head><Head title={title} description={description} /></head>
 <body>
+<BetaBanner slim />
 <header><a href="/" aria-label="ShuffleNook home"><img src="/icon.svg" alt="" width="34" height="34" /></a><h1>{name}</h1>{score && <span><i style="font-style:normal">Score </i><b id="score">0</b></span>}<span><b id="moves">0</b> moves</span><span><b id="time" aria-label="Time">0:00</b></span></header>
 <main><div id="board" role="application" aria-label="Card table. Use the arrow keys to move around, Enter to play a card, and Space to pick one up."></div><button id="finish" hidden>Finish the game</button><div id="say" role="status" hidden></div><div id="live" role="status" class="sr"></div></main>
 <footer><button id="new">New</button><button id="undo">Undo</button><button id="hint">Hint</button><button id="open-menu">Menu</button></footer>

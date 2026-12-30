@@ -34,6 +34,12 @@ Anyone can open a preview, but `public/_headers` tells search engines not to lis
 
 Previews need **Preview Builds** turned on in the Worker's build settings, with `npx wrangler preview` as the preview command.
 
+Previews show a banner that links to feedback and the live site. It comes from `src/components/BetaBanner.astro` and is left out when Cloudflare builds `main`. To see it on your computer, run `WORKERS_CI_BRANCH=beta npm run dev`.
+
+## Security headers
+
+`public/_headers` sets them. The content security policy allows only the site's own files, and no inline scripts. If something new needs an outside service, such as sign-in, add its address there.
+
 ## Write a post
 
 Add a Markdown file to `src/content/blog/`. The file name becomes the address, so `draw-one-or-three.md` is `/blog/draw-one-or-three`.

@@ -1,4 +1,5 @@
 ---
+import BetaBanner from '../components/BetaBanner.astro';
 import Head from '../components/Head.astro';
 import '../styles/fonts.css';
 import '../styles/global.css';
@@ -8,6 +9,7 @@ interface Props { title: string; description: string; type?: string }
 <html lang="en">
 <head><Head {...Astro.props} /></head>
 <body>
+<BetaBanner />
 <header class="in">
 <a class="logo" href="/"><img src="/icon.svg" alt="" width="40" height="40" />ShuffleNook</a>
 <nav aria-label="Main"><a href="/#games">Games</a><a href="/blog">Blog</a></nav>
