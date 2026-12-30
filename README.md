@@ -30,6 +30,8 @@ Each push to the main branch then updates the site. If a test or type check fail
 - **`main`** is the live site. A push deploys it.
 - **`beta`** is for work in progress. Cloudflare gives it a preview address that starts with the branch name, so changes can be tried on a real phone first.
 
+Anyone can open a preview, but `public/_headers` tells search engines not to list them. Don't block them in `robots.txt`, or search engines will never see that instruction.
+
 Previews need **Preview Builds** turned on in the Worker's build settings, with `npx wrangler preview` as the preview command.
 
 ## Write a post

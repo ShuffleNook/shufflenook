@@ -1,0 +1,4 @@
+# Previews such as beta.shufflenook.com are open to everyone but stay out of search results.
+# This matches subdomains only, never shufflenook.com itself.
+https://:preview.shufflenook.com/*
+  X-Robots-Tag: noindex
