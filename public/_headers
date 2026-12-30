@@ -11,3 +11,7 @@
 # This matches subdomains only, never shufflenook.com itself.
 https://:preview.shufflenook.com/*
   X-Robots-Tag: noindex
+
+# Cloudflare's own addresses for the site, which are copies of it
+https://:name.:account.workers.dev/*
+  X-Robots-Tag: noindex

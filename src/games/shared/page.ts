@@ -7,13 +7,14 @@ import { clock, parseStats, winRate, withBest } from './stats.ts';
 import { LAST_GAME_KEY, read, write } from './storage.ts';
 
 export interface GameState {
-  /** null only for old games saved before deals had numbers */
+  /** null for games without deals, and for old games saved before deals had numbers */
   number: number | null;
   log: unknown[];
   moves: number;
   seconds: number;
   /** Already in the played and won totals, so a restart doesn't count again */
   counted: boolean;
+  /** The result is already in the totals too */
   wonCounted: boolean;
 }
 
@@ -56,6 +57,15 @@ export interface GameSpec<G extends GameState, M, S> {
   move(game: G, move: M): G | null;
   undo(game: G): G | null;
   isWon(game: G): boolean;
+  /** For games that can also be lost or drawn */
+  isOver?(game: G): boolean;
+  isDraw?(game: G): boolean;
+  /** Only needed if there can be moves that aren't the player's to take back */
+  canUndo?(game: G): boolean;
+  /** Open the New game box when there's no game in progress, for games with a choice that shouldn't be made for the player */
+  askFirst?: boolean;
+  /** The other side's move, or null if it's the player's turn or the signal stopped it */
+  reply?(game: G, signal: AbortSignal): Promise<M | null>;
   canFinish(game: G): boolean;
   finishingMove(game: G): M | null;
   /** A slow search should stop when the signal says the board has changed, and give null */
@@ -65,7 +75,7 @@ export interface GameSpec<G extends GameState, M, S> {
   news?(before: G, after: G): string | null;
   hash(game: G): string;
   parseHash(hash: string): DealLink | null;
-  text: { /** Shown if a hint takes a while */ thinking?: string; newGame: string; won(game: G): string; /** What the stats cover, if not the whole game */ stats?(game: G): string; link(link: DealLink): string };
+  text: { /** Shown if a hint takes a while */ thinking?: string; newGame: string; /** How the game went, once it's over */ won(game: G): string; /** 'You won!' if left out */ over?(game: G): string; /** What the stats cover, if not the whole game */ stats?(game: G): string; link(link: DealLink): string };
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -74,6 +84,8 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   const newDialog = $<HTMLDialogElement>('new-game'), menu = $<HTMLDialogElement>('menu');
   let game: G;
   let finishing = false;
+  /** The player hasn't picked a first game yet, so the other side has to wait */
+  let asking = false;
 
   // ---- Messages ----
 
@@ -102,25 +114,35 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
 
   // ---- Playing ----
 
-  const won = () => spec.isWon(game);
-  const save = () => write(spec.saveKey, spec.toSave(game));
+  const over = () => (spec.isOver ?? spec.isWon)(game);
+  let replying: AbortController | null = null;
+  // Nothing is saved until the player has picked a game, so a saved game is always one they started
+  const save = () => { if (!asking) write(spec.saveKey, spec.toSave(game)); };
   const statsKey = () => (typeof spec.statsKey === 'string' ? spec.statsKey : spec.statsKey(game));
   const stats = () => parseStats(read(statsKey()));
 
   function show(next: G, animate = true) {
     hints.cancel(); // whatever it was looking at has changed
+    replying?.abort();
     game = next;
     table.draw(game, animate);
     if (spec.score) $('score').textContent = String(spec.score(game));
     $('moves').textContent = String(game.moves);
     $('time').textContent = clock(game.seconds);
-    $<HTMLButtonElement>('undo').disabled = !game.log.length || won() || finishing;
+    $<HTMLButtonElement>('undo').disabled = !(spec.canUndo?.(game) ?? game.log.length) || over() || finishing;
     $('finish').hidden = finishing || !spec.canFinish(game);
     save();
+    if (spec.reply && !over() && !asking) void waitForReply(spec.reply);
+  }
+
+  async function waitForReply(reply: NonNullable<typeof spec.reply>) {
+    const request = replying = new AbortController();
+    const move = await reply(game, request.signal);
+    if (move !== null && !request.signal.aborted) act(move);
   }
 
   function act(move: M) {
-    if (won()) return;
+    if (over()) return;
     let next = spec.move(game, move);
     if (!next) return;
     if (!next.counted) {
@@ -131,23 +153,32 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     write(LAST_GAME_KEY, location.pathname.replace(/^\/|\.html$/g, '')); // for the home page's Play button
     const news = spec.news?.(game, next);
     show(next);
-    if (won()) win();
+    if (over()) end();
     else if (news) say(news);
   }
 
-  function win() {
+  function end() {
     $('say').hidden = true;
-    let s = withBest(stats(), game.seconds);
-    if (!game.wonCounted) s = { ...s, won: s.won + 1 };
+    const how = spec.isWon(game) ? 'won' : spec.isDraw?.(game) ? 'drawn' : 'lost';
+    let s = stats();
+    if (how === 'won') s = withBest(s, game.seconds);
+    if (!game.wonCounted) s = { ...s, [how]: s[how] + 1 };
     write(statsKey(), s);
     game = { ...game, wonCounted: true };
     finishing = false;
     save();
     const finished = game;
-    setTimeout(() => { if (game === finished && !menu.open) openNew(); }, table.celebrate(game));
+    const showResult = () => {
+      if (game !== finished) return;
+      // Wait for the menu if it's open, so the result is never missed
+      if (menu.open) menu.addEventListener('close', showResult, { once: true });
+      else openNew();
+    };
+    setTimeout(showResult, table.celebrate(game));
   }
 
   function start(next: G) {
+    asking = false;
     finishing = false;
     table.locked = false;
     newDialog.close();
@@ -162,7 +193,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
       if (!finishing) return;
       const move = spec.finishingMove(game);
       if (move) act(move);
-      if (move && !won()) setTimeout(step, 90);
+      if (move && !over()) setTimeout(step, 90);
       else {
         finishing = false;
         table.locked = false;
@@ -173,13 +204,13 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   }
 
   function takeBack() {
-    if (finishing || won()) return;
+    if (finishing || over()) return;
     const back = spec.undo(game);
     if (back) show(back);
   }
 
   async function showHint() {
-    if (finishing || won()) return;
+    if (finishing || over()) return;
     const found = await hints.ask((signal) => spec.hint(game, signal));
     if (!found) return;
     const { spot, message } = found;
@@ -197,25 +228,27 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     const label = root.querySelector<HTMLElement>('.stats-for')!;
     label.textContent = spec.text.stats?.(game) ?? '';
     label.hidden = !label.textContent;
-    root.querySelector('[data-won]')!.textContent = String(s.won);
-    root.querySelector('[data-rate]')!.textContent = winRate(s);
-    root.querySelector('[data-best]')!.textContent = s.best ? clock(s.best) : '–';
+    const shown: Record<string, string> = {
+      won: String(s.won), lost: String(s.lost), drawn: String(s.drawn), rate: winRate(s), best: s.best ? clock(s.best) : '–',
+    };
+    for (const el of root.querySelectorAll<HTMLElement>('[data-stat]')) el.textContent = shown[el.dataset.stat!];
   }
 
   const dealInput = $<HTMLInputElement>('deal-number');
   /** The variant that Enter uses in the deal number box */
   let enterVariant: number | undefined;
   function openNew(link?: DealLink) {
-    const over = won();
-    $('new-title').textContent = over ? 'You won!' : 'New game';
+    const done = over();
+    $('new-title').textContent = done ? spec.text.over?.(game) ?? 'You won!' : 'New game';
     $('new-text').textContent = (link ? `${spec.text.link(link)} ` : '') +
-      (over ? spec.text.won(game) : game.moves ? 'Dealing again ends the game in progress.' : spec.text.newGame);
+      (done ? spec.text.won(game) : game.moves ? 'A new game ends the one in progress.' : spec.text.newGame);
     enterVariant = link?.variant ?? spec.variant?.(game);
-    $('again').textContent = over ? 'Replay this deal' : 'Restart this deal';
-    $('keep').textContent = over ? 'Close' : 'Keep playing';
+    $('again').textContent = done ? 'Replay this deal' : 'Restart this deal';
+    $('keep').hidden = asking;
+    $('keep').textContent = done ? 'Close' : 'Keep playing';
     dealInput.value = link ? String(link.number) : '';
     $('deal-error').hidden = true;
-    $('new-stats').hidden = !over;
+    $('new-stats').hidden = !done;
     fillStats($('new-stats'));
     if (!newDialog.open) newDialog.showModal();
   }
@@ -258,6 +291,11 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   });
   $('again').onclick = () => start(spec.restart(game));
   $('keep').onclick = () => newDialog.close();
+  newDialog.addEventListener('close', () => {
+    if (!asking) return;
+    asking = false; // closed with Esc, so play the game that's showing
+    show(game, false);
+  });
   $('close-menu').onclick = () => menu.close();
   dealInput.max = String(MAX_DEAL);
   dealInput.onkeydown = (ev) => { if (ev.key === 'Enter') dealNew(enterVariant); };
@@ -272,11 +310,11 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     else if (key === 'h') void showHint();
     else if (key === 'n') { ev.preventDefault(); openNew(); }
     else if (key === 'm' || key === '?') openMenu();
-    else if (!finishing && !won()) table.key?.(key);
+    else if (!finishing && !over()) table.key?.(key);
   });
 
   setInterval(() => {
-    if (!game.moves || won() || document.hidden || newDialog.open || menu.open) return;
+    if (!game.moves || over() || document.hidden || newDialog.open || menu.open) return;
     game = { ...game, seconds: game.seconds + 1 };
     $('time').textContent = clock(game.seconds);
   }, 1000);
@@ -292,7 +330,8 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
 
   const saved = spec.load();
   const link = takeLink();
-  const playable = saved && !spec.isWon(saved) ? saved : null;
+  const playable = saved && !(spec.isOver ?? spec.isWon)(saved) ? saved : null;
+  asking = !!spec.askFirst && !playable;
   if (playable && (playable.moves > 0 || !link)) {
     show(playable, false);
     // Don't throw away a game in progress because someone followed a link
@@ -301,5 +340,6 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   } else {
     show(spec.create(link?.number ?? spec.random(), link?.variant ?? (saved ? spec.variant?.(saved) : undefined)), false);
   }
+  if (asking) openNew();
   addEventListener('hashchange', () => { const next = takeLink(); if (next) openNew(next); });
 }

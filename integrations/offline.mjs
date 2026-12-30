@@ -8,7 +8,8 @@ import path from 'node:path';
 const KEEP = ['blog/how-to-play-solitaire.html', 'images/klondike-table.svg',
   'blog/how-to-play-freecell.html', 'images/freecell-table.svg',
   'blog/how-to-play-spider.html', 'images/spider-table.svg',
-  'blog/how-to-play-mahjong-solitaire.html', 'images/mahjong-free.svg'];
+  'blog/how-to-play-mahjong-solitaire.html', 'images/mahjong-free.svg',
+  'blog/how-to-play-checkers.html', 'images/checkers-jump.svg'];
 const SKIP = [/^blog\//, /^images\//, /\.(xml|txt)$/, /^404\.html$/, /^sw\.js$/, /^_headers$/];
 
 export default function offline() {

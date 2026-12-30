@@ -1,11 +1,12 @@
-export interface Stats { played: number; won: number; best: number }
+/** lost and drawn are only counted in games against an opponent */
+export interface Stats { played: number; won: number; lost: number; drawn: number; best: number }
 
 const count = (n: unknown) => (Number.isFinite(n) && (n as number) > 0 ? Math.floor(n as number) : 0);
 
 export function parseStats(raw: unknown): Stats {
   const s = (raw ?? {}) as Partial<Stats>;
-  const won = count(s.won);
-  return { won, played: Math.max(count(s.played), won), best: count(s.best) };
+  const won = count(s.won), lost = count(s.lost), drawn = count(s.drawn);
+  return { won, lost, drawn, played: Math.max(count(s.played), won + lost + drawn), best: count(s.best) };
 }
 
 /** best is the fastest win in seconds, or 0 before the first win */

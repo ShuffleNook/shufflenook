@@ -5,9 +5,10 @@ import Head from '../../components/Head.astro';
 import CardSymbols from './CardSymbols.astro';
 import '../../styles/fonts.css';
 import './game.css';
-interface Props { name: string; title: string; description: string; guide: string; score?: boolean; cards?: boolean; left?: string; finish?: string; board?: string }
-const { name, title, description, guide, score = false, cards = true, left, finish = 'Finish the game',
+interface Props { name: string; title: string; description: string; guide: string; score?: boolean; cards?: boolean; /** Set to false for games without numbered deals */ deals?: boolean; /** For games that can be lost or drawn */ versus?: boolean; left?: string; finish?: string; board?: string }
+const { name, title, description, guide, score = false, cards = true, deals = true, versus = false, left, finish = 'Finish the game',
   board = 'Card table. Use the arrow keys to move around, Enter to play a card, and Space to pick one up.' } = Astro.props;
+const totals = versus ? [['won', 'Won'], ['lost', 'Lost'], ['drawn', 'Drawn'], ['best', 'Best time']] : [['won', 'Won'], ['rate', 'Win rate'], ['best', 'Best time']];
 ---
 <!doctype html>
 <html lang="en">
@@ -19,17 +20,17 @@ const { name, title, description, guide, score = false, cards = true, left, fini
 <footer><button id="new">New</button><button id="undo">Undo</button><button id="hint">Hint</button><button id="open-menu">Menu</button></footer>
 
 <dialog id="new-game" aria-labelledby="new-title">
-<h2 id="new-title">New game</h2><p id="new-text"></p>
+<h2 id="new-title" tabindex={versus ? -1 : undefined} autofocus={versus}>New game</h2><p id="new-text"></p>
 <slot name="deal" />
-<label>Deal number, if you want a certain one<input id="deal-number" type="number" inputmode="numeric" min="1" placeholder="Random" /></label>
+<div hidden={!deals}><label>Deal number, if you want a certain one<input id="deal-number" type="number" inputmode="numeric" min="1" placeholder="Random" /></label>
 <p class="err" id="deal-error" role="alert" hidden>Use a whole number from 1 to 999999.</p>
-<button id="again">Restart this deal</button><button id="keep">Keep playing</button>
-<div id="new-stats"><p class="stats-for" hidden></p><dl><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl></div>
+<button id="again">Restart this deal</button></div><button id="keep">Keep playing</button>
+<div id="new-stats"><p class="stats-for" hidden></p><dl style={`grid-template-columns:repeat(${totals.length},1fr)`}>{totals.map(([stat, label]) => <div><dt>{label}</dt><dd data-stat={stat}></dd></div>)}</dl></div>
 </dialog>
 
 <dialog id="menu" aria-labelledby="menu-title">
 <h2 id="menu-title">Menu</h2>
-<div id="menu-stats"><p class="stats-for" hidden></p><dl><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl></div>
+<div id="menu-stats"><p class="stats-for" hidden></p><dl style={`grid-template-columns:repeat(${totals.length},1fr)`}>{totals.map(([stat, label]) => <div><dt>{label}</dt><dd data-stat={stat}></dd></div>)}</dl></div>
 <h3>How to play</h3>
 <p><slot name="how" /> <a href={guide}>Read the full guide</a></p>
 <slot name="settings" />
