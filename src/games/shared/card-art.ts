@@ -25,3 +25,5 @@ export function cardSvg(c: Card) {
  else{big=use(s,50,92,66);mid=PIPS[r].map(([x,y])=>use(s,x,y,r?17:46,y>71)).join('')}
  return`<svg viewBox="0 0 100 142"><g class="big">${big}<text x="6" y="36" font-size="42"${r===9?' textLength="42" lengthAdjust="spacingAndGlyphs"':''}>${t}</text>${use(s,80,22,28)}</g><g class="pip">${mid}${corner}<g transform="rotate(180 50 71)">${corner}</g></g></svg>`;
 }
+
+export const suitArt = (s: number) => `<svg viewBox="0 0 32 32"><use href="#s${s}"/></svg>`;

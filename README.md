@@ -25,6 +25,13 @@ In the Cloudflare dashboard, go to Workers & Pages, create an application and im
 
 Each push to the main branch then updates the site. If a test or type check fails, the build stops and the live site stays as it was. Add `shufflenook.com` and `www.shufflenook.com` under the Worker's custom domains.
 
+## Branches
+
+- **`main`** is the live site. A push deploys it.
+- **`develop`** is for work in progress. Cloudflare gives each push its own preview address, so changes can be tried on a real phone first.
+
+Previews need **Builds for non-production branches** turned on in the Worker's build settings, with `npx wrangler versions upload` as the non-production deploy command.
+
 ## Write a post
 
 Add a Markdown file to `src/content/blog/`. The file name becomes the address, so `draw-one-or-three.md` is `/blog/draw-one-or-three`.
@@ -34,9 +41,12 @@ Add a Markdown file to `src/content/blog/`. The file name becomes the address, s
 title: Draw one or draw three?
 description: One sentence for the post list and search results.
 date: 2027-01-05
+play: solitaire
 draft: true
 ---
 ```
+
+`play` picks the game that the button under the post opens.
 
 Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include the post.
 
@@ -44,10 +54,11 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 
 | Path | What it holds |
 | --- | --- |
-| `src/pages/` | Home, solitaire, blog, RSS feed and 404 page |
+| `src/pages/` | Home, games, blog, RSS feed and 404 page |
 | `src/content/blog/` | Blog posts |
 | `src/games/shared/` | Cards, table, stats and styles for every card game |
-| `src/games/solitaire/` | Klondike rules, hints, saving and page code |
+| `src/games/solitaire/` | Klondike rules, hints, saving and page setup |
+| `src/games/freecell/` | FreeCell rules, solver, hints, saving and page setup |
 | `tests/` | Tests for everything that doesn't need a browser |
 | `integrations/` | Builds the offline service worker |
 | `src/layouts/Base.astro` | Header and footer |
@@ -55,12 +66,17 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 
 ## Adding a card game
 
-`src/games/shared/table.ts` handles drawing, dragging, tapping, keys and screen readers. A new game supplies a rules engine, a layout and what happens on each move. `src/games/solitaire/main.ts` is the example to follow.
+`src/games/shared/` does most of the work: `table.ts` handles drawing, dragging, tapping, keys and screen readers, and `page.ts` runs the toolbar, dialogs, timer, stats, links and saving. A new game needs:
+
+1. A folder in `src/games/` with its rules, and a `main.ts` that describes the game to `runPage`. `src/games/freecell/` is a good one to copy.
+2. A page in `src/pages/` that uses `GamePage.astro`.
+3. Tests for its rules and saved games.
+4. A link on the home page and a how-to post.
 
 ## Things to keep stable
 
-- **Storage names** in `src/games/solitaire/keys.ts`. Changing them loses people's games and stats.
-- **`shuffledDeck`** in `src/games/shared/cards.ts`. Changing it alters every shared deal and saved game. A test guards it.
+- **Storage names** in each game's `keys.ts`. Changing them loses people's games and stats.
+- **How cards are dealt:** `shuffledDeck` in `src/games/shared/cards.ts` for solitaire and `deal` in `src/games/freecell/engine.ts`. Changing either alters every shared deal and saved game. Tests guard both.
 
 ## Offline play
 

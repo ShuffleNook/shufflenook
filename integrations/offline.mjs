@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 /** Blog posts are saved as they are read, except these, which the games link to. */
-const KEEP = ['blog/how-to-play-solitaire.html', 'images/klondike-table.svg'];
+const KEEP = ['blog/how-to-play-solitaire.html', 'images/klondike-table.svg',
+  'blog/how-to-play-freecell.html', 'images/freecell-table.svg'];
 const SKIP = [/^blog\//, /^images\//, /\.(xml|txt)$/, /^404\.html$/, /^sw\.js$/];
 
 export default function offline() {

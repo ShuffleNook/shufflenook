@@ -1,39 +1,11 @@
 ---
-import Head from '../components/Head.astro';
-import CardSymbols from '../games/shared/CardSymbols.astro';
-import '../styles/fonts.css';
-import '../games/shared/game.css';
+import GamePage from '../games/shared/GamePage.astro';
 ---
-<!doctype html>
-<html lang="en">
-<head><Head title="Play solitaire free | ShuffleNook" description="Play classic Klondike solitaire free in your browser. Draw one or draw three, with undo and hints. No ads and no account." /></head>
-<body>
-<header><a href="/" aria-label="ShuffleNook home"><img src="/icon.svg" alt="" width="34" height="34" /></a><h1>Solitaire</h1><span><i style="font-style:normal">Score </i><b id="score">0</b></span><span><b id="moves">0</b> moves</span><span><b id="time" aria-label="Time">0:00</b></span></header>
-<main><div id="board" role="application" aria-label="Card table. Use the arrow keys to move around, Enter to play a card, and Space to pick one up."></div><button id="finish" hidden>Finish the game</button><div id="say" role="status" hidden></div><div id="live" role="status" class="sr"></div></main>
-<footer><button id="new">New</button><button id="undo">Undo</button><button id="hint">Hint</button><button id="open-menu">Menu</button></footer>
-
-<dialog id="new-game" aria-labelledby="new-title">
-<h2 id="new-title">New game</h2><p id="new-text"></p>
-<button class="go" id="d1">Deal, draw one</button><button class="go" id="d3">Deal, draw three</button>
-<label>Deal number, if you want a certain one<input id="deal-number" type="number" inputmode="numeric" min="1" placeholder="Random" /></label>
-<p class="err" id="deal-error" role="alert" hidden>Use a whole number from 1 to 999999.</p>
-<button id="again">Restart this deal</button><button id="keep">Keep playing</button>
-<dl id="new-stats"><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl>
-</dialog>
-
-<dialog id="menu" aria-labelledby="menu-title">
-<h2 id="menu-title">Menu</h2>
-<dl id="menu-stats"><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl>
-<h3>How to play</h3>
-<p>Build each suit from ace to king at the top right. In the columns, build down in switching colors. Only a king can fill an empty column. <a href="/blog/how-to-play-solitaire">Read the full guide</a></p>
-<label>When I tap a card<select id="tap"><option value="auto">Play its best move</option><option value="choose">Let me choose where it goes</option></select></label>
-<details><summary>Keyboard shortcuts</summary>
-<dl class="keys"><dt>Arrows</dt><dd>Move around the table</dd><dt>Enter</dt><dd>Play a card's best move</dd><dt>Space</dt><dd>Pick a card up, then arrows and Enter to place it</dd><dt>Esc</dt><dd>Put it back</dd><dt>D</dt><dd>Draw from the stock</dd><dt>U</dt><dd>Undo</dd><dt>H</dt><dd>Hint</dd><dt>N</dt><dd>New game</dd><dt>M</dt><dd>Menu</dd></dl></details>
-<div id="this-deal"><h3>Deal <span id="this-number"></span></h3><button id="copy">Copy a link to this deal</button></div>
-<div id="install"><h3>Play offline</h3><p>On iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen. In other browsers, look for Install in the browser menu.</p><button>Install ShuffleNook</button></div>
-<button class="go" id="close-menu" style="margin-top:18px">Back to the game</button>
-</dialog>
-<CardSymbols />
+<GamePage name="Solitaire" score guide="/blog/how-to-play-solitaire"
+  title="Play solitaire free | ShuffleNook"
+  description="Play classic Klondike solitaire free in your browser. Draw one or draw three, with undo and hints. No ads and no account.">
+<Fragment slot="deal"><button class="go" data-deal="1">Deal, draw one</button><button class="go" data-deal="3">Deal, draw three</button></Fragment>
+<Fragment slot="how">Build each suit from ace to king at the top right. In the columns, build down in switching colors. Only a king can fill an empty column.</Fragment>
+<Fragment slot="keys"><dt>D</dt><dd>Draw from the stock</dd></Fragment>
 <script>import '../games/solitaire/main.ts';</script>
-</body>
-</html>
+</GamePage>

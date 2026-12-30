@@ -8,6 +8,8 @@ export const SUIT_NAMES = ['spades', 'hearts', 'clubs', 'diamonds'];
 export const suitOf = (c: Card) => Math.floor(c / 13);
 export const rankOf = (c: Card) => c % 13;
 export const isRed = (c: Card) => suitOf(c) % 2 === 1;
+/** Can this card sit on that one, one rank down and the other color? */
+export const stacks = (card: Card, on: Card) => isRed(card) !== isRed(on) && rankOf(on) === rankOf(card) + 1;
 export const cardName = (c: Card) => `${RANK_NAMES[rankOf(c)]} of ${SUIT_NAMES[suitOf(c)]}`;
 
 export const MAX_DEAL = 999_999;

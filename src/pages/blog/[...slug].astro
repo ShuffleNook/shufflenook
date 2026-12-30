@@ -7,14 +7,14 @@ export async function getStaticPaths() {
   return (await getPosts()).map((post) => ({ params: { slug: post.id }, props: { post } }));
 }
 const { post } = Astro.props;
-const { title, description, date, updated } = post.data;
+const { title, description, date, updated, play } = post.data;
 const { Content } = await render(post);
 ---
 <Base title={`${title} | ShuffleNook`} description={description} type="article">
 <article>
 <div class="in top"><a href="/blog">All posts</a><h1>{title}</h1>
 <p>{showDate(date)}{updated && `, updated ${showDate(updated)}`}</p></div>
-<div class="page"><div class="in body"><Content /><a class="go" href="/solitaire">Play solitaire</a></div></div>
+<div class="page"><div class="in body"><Content /><a class="go" href={`/${play}`}>Play {play === 'freecell' ? 'FreeCell' : play}</a></div></div>
 </article>
 </Base>
 <style>
@@ -29,6 +29,8 @@ h1{font-size:clamp(36px,6vw,52px);margin:6px 0 14px}
 .body :global(ul),.body :global(ol){padding-left:24px;margin:0 0 18px}
 .body :global(li){margin-bottom:8px}
 .body :global(img){display:block;width:100%;height:auto;border-radius:12px;margin:24px 0}
+.body :global(table){width:100%;border-collapse:collapse;margin:0 0 18px;font-size:16px}
+.body :global(:is(th,td)){text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid #dfd6c3}
 .body :global(:focus-visible){outline-color:#a81f30}
 .go{display:inline-flex;align-items:center;min-height:54px;padding:8px 28px;margin-top:20px;border-radius:10px;background:var(--felt);color:#fff;font-weight:700;text-decoration:none}
 </style>

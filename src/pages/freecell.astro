@@ -1,0 +1,10 @@
+---
+import GamePage from '../games/shared/GamePage.astro';
+---
+<GamePage name="FreeCell" guide="/blog/how-to-play-freecell"
+  title="Play FreeCell free | ShuffleNook"
+  description="Play classic FreeCell free in your browser, with the deal numbers you know, undo, and hints that lead to a win. No ads and no account.">
+<Fragment slot="deal"><button class="go" data-deal>Deal</button></Fragment>
+<Fragment slot="how">Build each suit from ace to king at the top right. In the columns, build down in switching colors. The four cells at the top left hold one card each, and any card can fill an empty column.</Fragment>
+<script>import '../games/freecell/main.ts';</script>
+</GamePage>
