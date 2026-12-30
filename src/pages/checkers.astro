@@ -1,0 +1,14 @@
+---
+import GamePage from '../games/shared/GamePage.astro';
+import '../games/checkers/checkers.css';
+---
+<GamePage name="Checkers" cards={false} deals={false} guide="/blog/how-to-play-checkers"
+  board="Checkers board. Use the arrow keys to move between the dark squares, and Enter to pick a piece up or put it down."
+  title="Play checkers free | ShuffleNook"
+  description="Play checkers free against the computer, on a 3D wooden board or a plain one. Three levels, undo and hints. No ads and no account.">
+<Fragment slot="deal"><button class="go" data-deal="1">Easy</button><button class="go" data-deal="2">Medium</button><button class="go" data-deal="3">Hard</button></Fragment>
+<Fragment slot="how">You're red. Move diagonally forward to an empty dark square, or jump over a white piece to take it. If you can jump, you have to. Reach the far side to get a king, which can also move backward. Take every white piece, or block them all, to win.</Fragment>
+<Fragment slot="settings"><label>Board<select id="view"><option value="angle">3D, at an angle</option><option value="above">3D, from above</option><option value="plain">Plain, without 3D</option></select></label></Fragment>
+<Fragment slot="keys"><dt>Enter</dt><dd>Pick a piece up, or move it</dd><dt>Esc</dt><dd>Put it back</dd></Fragment>
+<script>import '../games/checkers/main.ts';</script>
+</GamePage>

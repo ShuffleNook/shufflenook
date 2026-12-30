@@ -1,0 +1,274 @@
+// The checkers table: turns taps, drags and keys into moves. It draws the board in 3D when it can,
+// and always keeps a button on every dark square, for keyboards, screen readers and the plain board.
+import type { Controls, Surface } from '../shared/page.ts';
+import { setting } from '../shared/storage.ts';
+import { columnOf, isJump, legalMoves, result, rowOf, squareAt, type Board, type Move, type Piece } from './engine.ts';
+import type { Game } from './game.ts';
+import type { CheckersScene, Marks } from './scene.ts';
+
+const CROWN = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25h18l2.500-15-7 6L16 6l-4.500 10-7-6z" fill="#efb52c" stroke="#7a4d05" stroke-width="1.500"/></svg>';
+const nameOf = (piece: Piece) => (piece ? `${piece > 0 ? 'red' : 'white'}${Math.abs(piece) === 2 ? ' king' : ''}` : 'empty');
+const placeOf = (s: number) => `row ${rowOf(s) + 1}, column ${columnOf(s) + 1}`;
+
+export class CheckersTable implements Surface<Game, Move> {
+  locked = false;
+  private squares: HTMLButtonElement[] = [];
+  private scene: CheckersScene | null = null;
+  private view = 'angle';
+  private loading = false;
+  private log: Move[] = [];
+  private picked: number | null = null;
+  /** Squares tapped on the way, when there's more than one way to jump */
+  private via: number[] = [];
+  private hinted: number[] = [];
+  private hintTimer = 0;
+  private cursor = 21;
+  private drag: { id: number; square: number; x: number; y: number; moved: boolean } | null = null;
+  private board: HTMLElement;
+  private controls: Controls<Game, Move>;
+
+  constructor(board: HTMLElement, controls: Controls<Game, Move>) {
+    this.board = board;
+    this.controls = controls;
+    for (let s = 0; s < 32; s++) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.tabIndex = -1;
+      this.squares.push(el);
+      board.append(el);
+    }
+    board.addEventListener('pointerdown', this.onDown);
+    board.addEventListener('pointermove', this.onMove);
+    board.addEventListener('pointerup', this.onUp);
+    board.addEventListener('pointercancel', () => this.drop());
+    board.addEventListener('keydown', this.onKey);
+    // Screen readers send a click with no pointer behind it
+    board.addEventListener('click', (ev) => { if (ev.detail === 0) this.tap(this.squares.indexOf((ev.target as Element).closest('button')!)); });
+    new ResizeObserver(() => { this.scene?.stage.resize(); this.line(); }).observe(board);
+    setting(document.getElementById('view') as HTMLSelectElement, 'board', (value) => { this.view = value; void this.useView(); });
+  }
+
+  /** Starts, changes or stops the 3D board. The plain one takes over if 3D won't run. */
+  private async useView() {
+    const plain = this.view === 'plain';
+    if (!plain && !this.scene && !this.loading) {
+      this.loading = true;
+      try {
+        const { CheckersScene } = await import('./scene.ts');
+        this.scene = new CheckersScene(this.board);
+        this.scene.stage.onCamera = () => this.line();
+        this.scene.set(this.controls.game().pos.board);
+      } catch {
+        this.scene = null; // too old, or 3D is turned off
+      }
+      this.loading = false;
+    }
+    if (this.loading) return;
+    this.board.classList.toggle('plain', this.view === 'plain' || !this.scene);
+    if (this.view !== 'plain') this.scene?.look(this.view === 'above' ? 'above' : 'angle');
+    this.line();
+    if (this.controls.game()) this.mark();
+  }
+  private get solid() { return this.board.classList.contains('plain') ? null : this.scene; }
+
+  draw({ pos, log }: Game, animate: boolean) {
+    const { scene } = this, before = this.log;
+    this.drag = null;
+    this.picked = null;
+    this.via = [];
+    this.hinted = [];
+    const isNext = log.length === before.length + 1 && before.every((m, i) => m === log[i]);
+    if (animate && isNext && scene) void scene.move(this.boardBefore, log[log.length - 1]);
+    else scene?.set(pos.board);
+    if (isNext && pos.turn === 1) {
+      const move = log[log.length - 1], taken = isJump(move) ? move.length - 1 : 0;
+      this.controls.say(`White moves from ${placeOf(move[0])} to ${placeOf(move[move.length - 1])}${taken ? ` and takes ${taken}` : ''}.`);
+    }
+    this.log = log;
+    this.boardBefore = pos.board;
+    this.squares.forEach((el, s) => {
+      const piece = pos.board[s];
+      el.innerHTML = piece ? `<i class="${piece > 0 ? 'red' : 'white'}">${Math.abs(piece) === 2 ? CROWN : ''}</i>` : '';
+    });
+    this.mark();
+  }
+  private boardBefore: Board = [];
+
+  hint(move: Move) {
+    this.pick(null);
+    this.hinted = [move[0], move[move.length - 1]];
+    this.mark();
+    clearTimeout(this.hintTimer);
+    this.hintTimer = window.setTimeout(() => { this.hinted = []; this.mark(); }, 2600);
+    return `Try ${placeOf(move[0])} to ${placeOf(move[move.length - 1])}.`;
+  }
+
+  celebrate({ pos, log }: Game) {
+    const last = log[log.length - 1], wait = 350 * (last.length - 1);
+    const how = result(pos);
+    if (how !== 'draw') setTimeout(() => this.scene?.celebrate(how === 'red' ? 1 : -1), wait);
+    return wait + (how === 'red' ? 2300 : 1500);
+  }
+
+  // ---- What can move ----
+
+  private moves() {
+    const { pos } = this.controls.game();
+    return pos.turn === 1 && !result(pos) ? legalMoves(pos) : [];
+  }
+  /** Moves for the piece picked up that go through every square tapped so far */
+  private open() {
+    return this.moves().filter((m) => m[0] === this.picked && this.via.every((s, i) => m.indexOf(s, 1) > (i ? m.indexOf(this.via[i - 1], 1) : 0)));
+  }
+
+  private mark() {
+    const { pos, log } = this.controls.game(), moves = this.moves(), open = this.picked === null ? [] : this.open();
+    const ends = open.map((m) => m[m.length - 1]);
+    const last = log[log.length - 1];
+    const marks: Marks = {
+      last: last && pos.turn === 1 ? [last[0], last[last.length - 1]] : [],
+      ringed: this.picked === null && moves.length && isJump(moves[0]) ? [...new Set(moves.map((m) => m[0]))] : [],
+      targets: [...new Set(ends)],
+      // Only worth showing when there's a choice of path
+      through: open.length > 1 ? [...new Set(open.flatMap((m) => m.slice(1, -1)))].filter((s) => !ends.includes(s)) : [],
+      hint: this.hinted, picked: this.picked,
+    };
+    this.solid?.mark(marks);
+    this.squares.forEach((el, s) => {
+      const state = [marks.last.includes(s) && 'last', marks.ringed.includes(s) && 'ringed', marks.targets.includes(s) && 'target',
+        marks.through.includes(s) && 'through', marks.hint.includes(s) && 'hint', marks.picked === s && 'picked'].filter(Boolean);
+      el.className = state.join(' ');
+      el.setAttribute('aria-label', `${marks.targets.includes(s) ? 'Move to ' : ''}${placeOf(s)}, ${nameOf(pos.board[s])}${marks.ringed.includes(s) ? ', has to jump' : ''}`);
+      el.setAttribute('aria-pressed', String(marks.picked === s));
+      el.tabIndex = s === this.cursor ? 0 : -1;
+    });
+  }
+
+  private pick(square: number | null) {
+    this.picked = square;
+    this.via = [];
+    this.hinted = [];
+    this.mark();
+  }
+
+  private tap(square: number) {
+    if (square < 0 || this.locked) return;
+    const { game, say } = this.controls, { pos } = game(), moves = this.moves();
+    this.focus(square, this.board.contains(document.activeElement));
+    if (!moves.length) return;
+    if (this.picked !== null && this.go(square)) return;
+    if (pos.board[square] <= 0) return this.pick(null);
+    if (square === this.picked) return this.pick(null);
+    if (!moves.some((m) => m[0] === square)) {
+      this.pick(null);
+      return say(isJump(moves[0]) ? 'You have to jump when you can. The pieces that can are ringed.' : "That piece can't move right now.", true);
+    }
+    this.pick(square);
+    say(`${nameOf(pos.board[square])} picked up.`);
+  }
+
+  /** Moves the piece picked up to a square, or part of the way. False if it can't go there. */
+  private go(square: number) {
+    const open = this.open(), ending = open.filter((m) => m[m.length - 1] === square);
+    if (ending.length) {
+      this.controls.act(ending[0]);
+      return true;
+    }
+    if (!open.some((m) => m.includes(square, 1))) return false;
+    this.via.push(square);
+    this.mark();
+    return true;
+  }
+
+  // ---- Pointer ----
+
+  /** The square meant by a point on the screen */
+  private find(x: number, y: number) {
+    const { solid } = this;
+    if (!solid) {
+      const s = this.squares.findIndex((el) => { const b = el.getBoundingClientRect(); return x >= b.left && x < b.right && y >= b.top && y < b.bottom; });
+      return { piece: s, square: s };
+    }
+    return solid.at(x, y);
+  }
+
+  private onDown = (ev: PointerEvent) => {
+    if (this.drag || this.locked || ev.button) return;
+    const { piece, square } = this.find(ev.clientX, ev.clientY);
+    // From an angle, a piece can stand in front of the square someone wants to move to
+    const wanted = this.picked !== null && this.open().some((m) => m.includes(square, 1)) ? square : piece >= 0 ? piece : square;
+    this.drag = { id: ev.pointerId, square: wanted, x: ev.clientX, y: ev.clientY, moved: false };
+    try { this.board.setPointerCapture(ev.pointerId); } catch { /* the pointer has already gone */ }
+  };
+
+  private onMove = (ev: PointerEvent) => {
+    const { drag } = this;
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 7 || !this.moves().some((m) => m[0] === drag.square)) return;
+      drag.moved = true;
+      this.pick(drag.square);
+    }
+    if (this.solid) this.solid.carry(drag.square, ev.clientX, ev.clientY);
+    else (this.squares[drag.square].firstElementChild as HTMLElement).style.translate = `${ev.clientX - drag.x}px ${ev.clientY - drag.y}px`;
+  };
+
+  private onUp = (ev: PointerEvent) => {
+    const { drag } = this;
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      this.drag = null;
+      return this.tap(drag.square);
+    }
+    const to = this.solid ? this.solid.under(drag.square) : this.find(ev.clientX, ev.clientY).square;
+    const mine = this.open().find((m) => m[m.length - 1] === to);
+    if (mine) { this.drag = null; this.controls.act(mine); } else this.drop();
+  };
+
+  /** Puts a dragged piece back where it was */
+  private drop() {
+    const { drag } = this;
+    this.drag = null;
+    if (!drag?.moved) return;
+    this.scene?.putBack(drag.square);
+    (this.squares[drag.square].firstElementChild as HTMLElement | null)?.style.removeProperty('translate');
+  }
+
+  // ---- Keyboard ----
+
+  private focus(square: number, move: boolean) {
+    this.squares[this.cursor].tabIndex = -1;
+    this.cursor = square;
+    this.squares[square].tabIndex = 0;
+    if (move) this.squares[square].focus({ preventScroll: true });
+  }
+
+  private onKey = (ev: KeyboardEvent) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const row = rowOf(this.cursor), column = columnOf(this.cursor);
+    // Dark squares are every other one, so up and down lean to the side they can
+    const next = { ArrowLeft: squareAt(row, column - 2), ArrowRight: squareAt(row, column + 2),
+      ArrowUp: Math.max(squareAt(row - 1, column - 1), row % 2 ? squareAt(row - 1, column + 1) : -1),
+      ArrowDown: Math.max(squareAt(row + 1, column - 1), row % 2 ? squareAt(row + 1, column + 1) : -1) }[ev.key];
+    if (next !== undefined) { if (next >= 0) this.focus(next, true); }
+    else if (ev.key === 'Enter' || ev.key === ' ') this.tap(this.cursor);
+    else if (ev.key === 'Escape' && this.picked !== null) this.pick(null);
+    else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+
+  // ---- Layout ----
+
+  /** Lines the buttons up with the board, whichever kind is showing */
+  private line() {
+    const { solid } = this, { clientWidth: width, clientHeight: height } = this.board;
+    const side = Math.floor(Math.min(width, height, 720) / 8.4);
+    const left = (width - side * 8) / 2, top = (height - side * 8) / 2;
+    this.board.style.setProperty('--side', `${side}px`);
+    this.squares.forEach((el, s) => {
+      const [x, y, w, h] = solid ? solid.box(s) : [left + columnOf(s) * side, top + rowOf(s) * side, side, side];
+      Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    });
+  }
+}

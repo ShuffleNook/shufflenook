@@ -7,7 +7,7 @@ import { clock, parseStats, winRate, withBest } from './stats.ts';
 import { LAST_GAME_KEY, read, write } from './storage.ts';
 
 export interface GameState {
-  /** null only for old games saved before deals had numbers */
+  /** null for games without deals, and for old games saved before deals had numbers */
   number: number | null;
   log: unknown[];
   moves: number;
@@ -56,6 +56,10 @@ export interface GameSpec<G extends GameState, M, S> {
   move(game: G, move: M): G | null;
   undo(game: G): G | null;
   isWon(game: G): boolean;
+  /** For games that can also be lost or drawn */
+  isOver?(game: G): boolean;
+  /** The other side's move, or null if it's the player's turn or the signal stopped it */
+  reply?(game: G, signal: AbortSignal): Promise<M | null>;
   canFinish(game: G): boolean;
   finishingMove(game: G): M | null;
   /** A slow search should stop when the signal says the board has changed, and give null */
@@ -65,7 +69,7 @@ export interface GameSpec<G extends GameState, M, S> {
   news?(before: G, after: G): string | null;
   hash(game: G): string;
   parseHash(hash: string): DealLink | null;
-  text: { /** Shown if a hint takes a while */ thinking?: string; newGame: string; won(game: G): string; /** What the stats cover, if not the whole game */ stats?(game: G): string; link(link: DealLink): string };
+  text: { /** Shown if a hint takes a while */ thinking?: string; newGame: string; /** How the game went, once it's over */ won(game: G): string; /** 'You won!' if left out */ over?(game: G): string; /** What the stats cover, if not the whole game */ stats?(game: G): string; link(link: DealLink): string };
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -102,25 +106,34 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
 
   // ---- Playing ----
 
-  const won = () => spec.isWon(game);
+  const over = () => (spec.isOver ?? spec.isWon)(game);
+  let replying: AbortController | null = null;
   const save = () => write(spec.saveKey, spec.toSave(game));
   const statsKey = () => (typeof spec.statsKey === 'string' ? spec.statsKey : spec.statsKey(game));
   const stats = () => parseStats(read(statsKey()));
 
   function show(next: G, animate = true) {
     hints.cancel(); // whatever it was looking at has changed
+    replying?.abort();
     game = next;
     table.draw(game, animate);
     if (spec.score) $('score').textContent = String(spec.score(game));
     $('moves').textContent = String(game.moves);
     $('time').textContent = clock(game.seconds);
-    $<HTMLButtonElement>('undo').disabled = !game.log.length || won() || finishing;
+    $<HTMLButtonElement>('undo').disabled = !game.log.length || over() || finishing;
     $('finish').hidden = finishing || !spec.canFinish(game);
     save();
+    if (spec.reply && !over()) void waitForReply(spec.reply);
+  }
+
+  async function waitForReply(reply: NonNullable<typeof spec.reply>) {
+    const request = replying = new AbortController();
+    const move = await reply(game, request.signal);
+    if (move !== null && !request.signal.aborted) act(move);
   }
 
   function act(move: M) {
-    if (won()) return;
+    if (over()) return;
     let next = spec.move(game, move);
     if (!next) return;
     if (!next.counted) {
@@ -131,16 +144,18 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     write(LAST_GAME_KEY, location.pathname.replace(/^\/|\.html$/g, '')); // for the home page's Play button
     const news = spec.news?.(game, next);
     show(next);
-    if (won()) win();
+    if (over()) end();
     else if (news) say(news);
   }
 
-  function win() {
+  function end() {
     $('say').hidden = true;
-    let s = withBest(stats(), game.seconds);
-    if (!game.wonCounted) s = { ...s, won: s.won + 1 };
-    write(statsKey(), s);
-    game = { ...game, wonCounted: true };
+    if (spec.isWon(game)) {
+      let s = withBest(stats(), game.seconds);
+      if (!game.wonCounted) s = { ...s, won: s.won + 1 };
+      write(statsKey(), s);
+      game = { ...game, wonCounted: true };
+    }
     finishing = false;
     save();
     const finished = game;
@@ -162,7 +177,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
       if (!finishing) return;
       const move = spec.finishingMove(game);
       if (move) act(move);
-      if (move && !won()) setTimeout(step, 90);
+      if (move && !over()) setTimeout(step, 90);
       else {
         finishing = false;
         table.locked = false;
@@ -173,13 +188,13 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   }
 
   function takeBack() {
-    if (finishing || won()) return;
+    if (finishing || over()) return;
     const back = spec.undo(game);
     if (back) show(back);
   }
 
   async function showHint() {
-    if (finishing || won()) return;
+    if (finishing || over()) return;
     const found = await hints.ask((signal) => spec.hint(game, signal));
     if (!found) return;
     const { spot, message } = found;
@@ -206,16 +221,16 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   /** The variant that Enter uses in the deal number box */
   let enterVariant: number | undefined;
   function openNew(link?: DealLink) {
-    const over = won();
-    $('new-title').textContent = over ? 'You won!' : 'New game';
+    const done = over();
+    $('new-title').textContent = done ? spec.text.over?.(game) ?? 'You won!' : 'New game';
     $('new-text').textContent = (link ? `${spec.text.link(link)} ` : '') +
-      (over ? spec.text.won(game) : game.moves ? 'Dealing again ends the game in progress.' : spec.text.newGame);
+      (done ? spec.text.won(game) : game.moves ? 'A new game ends the one in progress.' : spec.text.newGame);
     enterVariant = link?.variant ?? spec.variant?.(game);
-    $('again').textContent = over ? 'Replay this deal' : 'Restart this deal';
-    $('keep').textContent = over ? 'Close' : 'Keep playing';
+    $('again').textContent = done ? 'Replay this deal' : 'Restart this deal';
+    $('keep').textContent = done ? 'Close' : 'Keep playing';
     dealInput.value = link ? String(link.number) : '';
     $('deal-error').hidden = true;
-    $('new-stats').hidden = !over;
+    $('new-stats').hidden = !done;
     fillStats($('new-stats'));
     if (!newDialog.open) newDialog.showModal();
   }
@@ -272,11 +287,11 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     else if (key === 'h') void showHint();
     else if (key === 'n') { ev.preventDefault(); openNew(); }
     else if (key === 'm' || key === '?') openMenu();
-    else if (!finishing && !won()) table.key?.(key);
+    else if (!finishing && !over()) table.key?.(key);
   });
 
   setInterval(() => {
-    if (!game.moves || won() || document.hidden || newDialog.open || menu.open) return;
+    if (!game.moves || over() || document.hidden || newDialog.open || menu.open) return;
     game = { ...game, seconds: game.seconds + 1 };
     $('time').textContent = clock(game.seconds);
   }, 1000);
@@ -292,7 +307,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
 
   const saved = spec.load();
   const link = takeLink();
-  const playable = saved && !spec.isWon(saved) ? saved : null;
+  const playable = saved && !(spec.isOver ?? spec.isWon)(saved) ? saved : null;
   if (playable && (playable.moves > 0 || !link)) {
     show(playable, false);
     // Don't throw away a game in progress because someone followed a link

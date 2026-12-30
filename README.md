@@ -69,6 +69,8 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 | `src/games/freecell/` | FreeCell rules, solver, hints, saving and page setup |
 | `src/games/spider/` | Spider rules, hints, saving and page setup |
 | `src/games/mahjong/` | Mahjong Solitaire rules, layouts, tile art, table and page setup |
+| `src/games/checkers/` | Checkers rules, computer player, 3D and plain boards, and page setup |
+| `src/games/board3d/` | Camera, light, movement and wood grain for 3D board games, using [Three.js](https://threejs.org) |
 | `tests/` | Tests for everything that doesn't need a browser |
 | `integrations/` | Builds the offline service worker |
 | `src/layouts/Base.astro` | Header and footer |
@@ -86,6 +88,12 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 ### Games without cards
 
 Give `runPage` a `surface`, which draws the game and turns taps and keys into moves. The rest of the page comes with it. `src/games/mahjong/` works this way.
+
+### Games against the computer
+
+A game's `reply` finds the other side's move, and `isOver` says when it has been won, lost or drawn. In checkers, the computer thinks in a worker so the board stays smooth.
+
+3D boards load only on the page that needs them. Always offer a way to play without 3D too: `src/games/checkers/table.ts` keeps a button on every square, which also makes the game work with keyboards and screen readers.
 
 ### Adding a mahjong layout
 

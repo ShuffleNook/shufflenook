@@ -46,7 +46,7 @@ const posts = (await getPosts()).slice(0, 2);
 <section><svg viewBox="0 0 90 64" aria-hidden="true"><g transform="rotate(-12 30 60)"><rect x="8" y="6" width="40" height="56" rx="5" fill="#a81f30"/><rect x="12" y="10" width="32" height="48" rx="3" fill="none" stroke="#fff8" stroke-width="2"/></g><g transform="rotate(9 50 60)"><rect x="36" y="5" width="40" height="56" rx="5" fill="#fff" stroke="#cfc5b0"/><use href="#sp" x="43" y="20" width="26" height="26"/></g></svg>
 <h3>Card games</h3><ul class="x"><li class="on">Solitaire <a href="/solitaire" aria-label="Play solitaire">Play</a></li><li class="on">FreeCell <a href="/freecell" aria-label="Play FreeCell">Play</a></li><li class="on">Spider <a href="/spider" aria-label="Play Spider">Play</a></li></ul><ul style="margin:0"><li>Hearts</li><li>Spades</li><li>Gin rummy</li><li>Cribbage</li></ul></section>
 <section><svg viewBox="0 0 90 64" aria-hidden="true"><path d="M2 48h86v14H2z" fill="#7b3427"/><path d="M2 48h14v14H2zM30 48h15v14H30zM59 48h15v14H59z" fill="#efc765"/><path d="M12 47q0-7 8-9 4-7 4-14h8q0 7 4 14 8 2 8 9z" fill="#33110e"/><circle cx="28" cy="16" r="10" fill="#33110e"/><ellipse cx="66" cy="41" rx="17" ry="6" fill="#8d1522"/><ellipse cx="66" cy="36" rx="17" ry="6" fill="#d2303f"/></svg>
-<h3>Board and tile games</h3><ul class="x"><li class="on">Mahjong Solitaire <a href="/mahjong" aria-label="Play Mahjong Solitaire">Play</a></li></ul><ul style="margin:0"><li>Chess</li><li>Checkers</li><li>Backgammon</li><li>Dominoes</li><li>Mancala</li><li>Reversi</li></ul></section>
+<h3>Board and tile games</h3><ul class="x"><li class="on">Mahjong Solitaire <a href="/mahjong" aria-label="Play Mahjong Solitaire">Play</a></li><li class="on">Checkers <a href="/checkers" aria-label="Play checkers">Play</a></li></ul><ul style="margin:0"><li>Chess</li><li>Backgammon</li><li>Dominoes</li><li>Mancala</li><li>Reversi</li></ul></section>
 <section><svg viewBox="0 0 90 64" aria-hidden="true"><circle cx="58" cy="32" r="28" fill="#23408e"/><circle cx="58" cy="32" r="23" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="9 15.100"/><circle cx="32" cy="32" r="29" fill="#fffdf6"/><circle cx="32" cy="32" r="28" fill="#c4202f"/><circle cx="32" cy="32" r="23" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="9 15.100"/><circle cx="32" cy="32" r="15" fill="#fffdf6"/><use href="#sp" x="23" y="23" width="18" height="18"/></svg>
 <h3>Poker</h3><ul><li>Texas hold 'em</li><li>Omaha</li><li>Five-card draw</li><li>Seven-card stud</li></ul><p>Play chips only. They'll be free, with no cash value, nothing to buy and nothing to cash out.</p></section>
 </div></div></section>
@@ -101,11 +101,13 @@ import * as solitaire from '../games/solitaire/keys.ts';
 import * as freecell from '../games/freecell/keys.ts';
 import * as spider from '../games/spider/keys.ts';
 import * as mahjong from '../games/mahjong/keys.ts';
+import * as checkers from '../games/checkers/keys.ts';
 const games: [id: string, name: string, save: string, stats: string[]][] = [
   ['solitaire', 'solitaire', solitaire.SAVE_KEY, [solitaire.STATS_KEY]],
   ['freecell', 'FreeCell', freecell.SAVE_KEY, [freecell.STATS_KEY]],
   ['spider', 'Spider', spider.SAVE_KEY, Object.values(spider.STATS_KEYS)],
   ['mahjong', 'Mahjong', mahjong.SAVE_KEY, Object.values(mahjong.STATS_KEYS)],
+  ['checkers', 'checkers', checkers.SAVE_KEY, Object.values(checkers.STATS_KEYS)],
 ];
 const play = document.getElementById('play') as HTMLAnchorElement, past = document.getElementById('past')!;
 

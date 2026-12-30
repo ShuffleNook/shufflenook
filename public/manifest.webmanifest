@@ -13,5 +13,5 @@
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "shortcuts": [{ "name": "Play solitaire", "url": "/solitaire" }, { "name": "Play FreeCell", "url": "/freecell" }, { "name": "Play Spider", "url": "/spider" }, { "name": "Play Mahjong Solitaire", "url": "/mahjong" }]
+  "shortcuts": [{ "name": "Play solitaire", "url": "/solitaire" }, { "name": "Play FreeCell", "url": "/freecell" }, { "name": "Play Spider", "url": "/spider" }, { "name": "Play Mahjong Solitaire", "url": "/mahjong" }, { "name": "Play checkers", "url": "/checkers" }]
 }
