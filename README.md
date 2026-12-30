@@ -62,7 +62,7 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 
 | Path | What it holds |
 | --- | --- |
-| `src/pages/` | Home, games, blog, RSS feed and 404 page |
+| `src/pages/` | Home, games, about, blog, RSS feed and 404 page |
 | `src/content/blog/` | Blog posts |
 | `src/games/shared/` | Cards, table, stats and styles for every card game |
 | `src/games/solitaire/` | Klondike rules, hints, saving and page setup |
