@@ -69,3 +69,5 @@ The build writes `dist/sw.js`, which saves the site on the player's device. Page
 ## License
 
 The code is under the [MIT License](LICENSE). The Zilla Slab font in `public/fonts/` has its own license, the SIL Open Font License, included beside it.
+
+The ShuffleNook name and logo aren't covered by the MIT License. If you run your own version, please use your own name and branding. The logo files are `public/icon.svg` and `public/icons/`.
