@@ -166,6 +166,7 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     if (!found) return;
     const { spot, message } = found;
     if (message) say(message);
+    else $('say').hidden = true; // an older message no longer applies
     if (!spot) return;
     table.hint(...spot);
     const [from, index, to] = spot;
