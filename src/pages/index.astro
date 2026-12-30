@@ -107,7 +107,7 @@ const games: [id: string, name: string, save: string, stats: string[]][] = [
   ['solitaire', 'solitaire', solitaire.SAVE_KEY, [solitaire.STATS_KEY]],
   ['freecell', 'FreeCell', freecell.SAVE_KEY, [freecell.STATS_KEY]],
   ['spider', 'Spider', spider.SAVE_KEY, Object.values(spider.STATS_KEYS)],
-  ['mahjong', 'Mahjong', mahjong.SAVE_KEY, [mahjong.STATS_KEY]],
+  ['mahjong', 'Mahjong', mahjong.SAVE_KEY, Object.values(mahjong.STATS_KEYS)],
 ];
 for (const [id, name, save, stats] of games) {
   const saved = read(save) as { inProgress?: unknown } | null;

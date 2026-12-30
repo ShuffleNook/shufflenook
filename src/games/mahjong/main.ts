@@ -5,21 +5,21 @@ import { clock } from '../shared/stats.ts';
 import { read } from '../shared/storage.ts';
 import * as rules from './engine.ts';
 import { dealHash, fromSave, makeMove, newGame, parseDealHash, restart, toSave, undo, type Game } from './game.ts';
-import { SAVE_KEY, STATS_KEY } from './keys.ts';
+import { SAVE_KEY, STATS_KEYS } from './keys.ts';
 import type { LayoutName } from './layouts.ts';
 import { TileTable } from './table.ts';
 
 /** The numbers on the deal buttons */
-const VARIANTS: Record<number, LayoutName> = { 1: 'turtle', 2: 'tall' };
-const NUMBERS = { turtle: 1, tall: 2 };
-const NAMES = { turtle: 'the Turtle layout', tall: 'the Tall layout' };
-const bestLayout = (): LayoutName => (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tall' : 'turtle');
+const VARIANTS: Record<number, LayoutName> = { 1: 'turtle', 2: 'tower' };
+const NUMBERS = { turtle: 1, tower: 2 };
+const NAMES = { turtle: 'the Turtle layout', tower: 'the Tower layout' };
+const bestLayout = (): LayoutName => (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tower' : 'turtle');
 const canShuffle = (g: Game) => rules.play(g.pos, 'shuffle') !== null;
 
 runPage<Game, rules.Move, [number, number]>({
   surface: (board, controls) => new TileTable(board, controls),
   saveKey: SAVE_KEY,
-  statsKey: STATS_KEY,
+  statsKey: (g) => STATS_KEYS[g.pos.layout],
   load: () => fromSave(read(SAVE_KEY)),
   toSave,
   random: randomDealNumber,
@@ -42,6 +42,7 @@ runPage<Game, rules.Move, [number, number]>({
     newGame: 'Pick a layout. Every deal can be won.',
     won: ({ seconds, moves, pos: { shuffles } }) =>
       `Table cleared in ${clock(seconds)} and ${moves} moves${shuffles ? `, with ${shuffles} ${shuffles === 1 ? 'shuffle' : 'shuffles'}` : ''}.`,
+    stats: (g) => `In ${NAMES[g.pos.layout]}`,
     link: ({ number, variant }) => `This link is for deal ${number}${variant ? ` in ${NAMES[VARIANTS[variant]]}` : ''}.`,
   },
   news(before, after) {

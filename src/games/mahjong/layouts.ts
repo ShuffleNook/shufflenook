@@ -2,7 +2,7 @@
 
 /** x and y are in half tiles, so a tile can sit across two others. z is the layer, from the table up. */
 export interface Place { x: number; y: number; z: number }
-export type LayoutName = 'turtle' | 'tall';
+export type LayoutName = 'turtle' | 'tower';
 
 /** A block of tiles. x and y are in whole tiles here. */
 function block(z: number, x: number, y: number, across: number, down: number): Place[] {
@@ -19,7 +19,7 @@ export const LAYOUTS: Record<LayoutName, Place[]> = {
     ...block(1, 4, 1, 6, 6), ...block(2, 5, 2, 4, 4), ...block(3, 6, 3, 2, 2), ...block(4, 6.5, 3.5, 1, 1),
   ],
   // For phones held upright: 8 tiles wide and 9 high, so the tiles are nearly twice as big
-  tall: [
+  tower: [
     ...block(0, 0, 0, 8, 1), ...block(0, 1, 1, 6, 1), ...block(0, 0, 2, 8, 5), ...block(0, 1, 7, 6, 1), ...block(0, 0, 8, 8, 1),
     ...block(1, 1, 1, 6, 7), ...block(2, 2, 1.5, 4, 6), ...block(3, 3, 2.5, 2, 4), ...block(4, 3.5, 3.5, 1, 2),
   ],
@@ -39,4 +39,4 @@ function neighbors(places: Place[]): Neighbors[] {
   });
 }
 
-export const NEIGHBORS: Record<LayoutName, Neighbors[]> = { turtle: neighbors(LAYOUTS.turtle), tall: neighbors(LAYOUTS.tall) };
+export const NEIGHBORS: Record<LayoutName, Neighbors[]> = { turtle: neighbors(LAYOUTS.turtle), tower: neighbors(LAYOUTS.tower) };

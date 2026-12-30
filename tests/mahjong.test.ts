@@ -5,7 +5,7 @@ import { dealHash, fromSave, makeMove, newGame, parseDealHash, restart, toSave, 
 import { LAYOUTS, NEIGHBORS, type LayoutName } from '../src/games/mahjong/layouts.ts';
 import { kindOf, matches, tileName } from '../src/games/mahjong/tiles.ts';
 
-const NAMES = ['turtle', 'tall'] as LayoutName[];
+const NAMES = ['turtle', 'tower'] as LayoutName[];
 const store = (x: unknown) => JSON.parse(JSON.stringify(x));
 
 /** Takes the first open pair each time, which soon gets stuck, and shuffles when it does */
@@ -40,7 +40,7 @@ test('a deal has the right tiles and never changes', () => {
   }
   // If these fail, shared deals and saved games have broken
   assert.deepEqual(deal(1, 'turtle').tiles.slice(0, 12), [109, 140, 106, 73, 132, 33, 8, 5, 50, 39, 143, 1]);
-  assert.deepEqual(deal(999999, 'tall').tiles.slice(0, 12), [103, 67, 72, 1, 92, 64, 47, 21, 141, 80, 36, 6]);
+  assert.deepEqual(deal(999999, 'tower').tiles.slice(0, 12), [103, 67, 72, 1, 92, 64, 47, 21, 141, 80, 36, 6]);
 });
 
 test('every deal can be won', () => {
@@ -69,7 +69,7 @@ test('a tile is free with its top and one side clear', () => {
 });
 
 test('only free, matching pairs can be taken', () => {
-  const pos = deal(3, 'tall'), [a, b] = openPairs(pos)[0];
+  const pos = deal(3, 'tower'), [a, b] = openPairs(pos)[0];
   assert.equal(tilesLeft(play(pos, [a, b])!), 142);
   assert.equal(play(pos, [a, a]), null);
   const other = pos.tiles.findIndex((t, i) => isFree(pos, i) && !matches(t!, pos.tiles[a]!) && i !== a);
@@ -124,7 +124,7 @@ test('a saved game comes back exactly, with shuffles, and undo goes all the way'
 });
 
 test('a damaged save is refused', () => {
-  const good = store(toSave(played(42, 'tall', 10)));
+  const good = store(toSave(played(42, 'tower', 10)));
   assert.ok(fromSave(good));
   for (const b of [null, 5, [], {}, { ...good, v: 2 }, { ...good, number: 0 }, { ...good, number: 43 }, { ...good, layout: 'turtle' }, { ...good, layout: 'constructor' },
     { ...good, log: 'x' }, { ...good, log: [[0, 0]] }, { ...good, log: [...good.log, 'shuffle'] }, { ...good, log: [[0, 1, 2]] }, { ...good, seconds: -1 }, { ...good, moves: 1.5 }])
@@ -132,7 +132,7 @@ test('a damaged save is refused', () => {
 });
 
 test('links keep the layout', () => {
-  assert.deepEqual(parseDealHash(dealHash(newGame(10, 'tall'))), { number: 10, layout: 'tall' });
+  assert.deepEqual(parseDealHash(dealHash(newGame(10, 'tower'))), { number: 10, layout: 'tower' });
   assert.deepEqual(parseDealHash('#deal-10'), { number: 10 });
-  for (const bad of ['', '#deal-0-tall', '#deal-10-wide', '#deal-10-constructor', '#deal-1000000']) assert.equal(parseDealHash(bad), null);
+  for (const bad of ['', '#deal-0-tower', '#deal-10-wide', '#deal-10-constructor', '#deal-1000000']) assert.equal(parseDealHash(bad), null);
 });

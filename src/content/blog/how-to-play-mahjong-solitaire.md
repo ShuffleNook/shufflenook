@@ -49,4 +49,4 @@ Every deal on ShuffleNook can be won without shuffling. We build each one backwa
 
 ## Playing on ShuffleNook
 
-Tap a tile, then tap one that matches. **Hint** points out a good pair using only tiles you could see yourself. There are two layouts: **Tall** fits a phone held upright, and **Turtle** is the classic wide one.
+Tap a tile, then tap one that matches. **Hint** points out a good pair using only tiles you could see yourself. There are two layouts, each with its own stats: **Tower** fits a phone held upright, and **Turtle** is the classic wide one.
