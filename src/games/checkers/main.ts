@@ -41,6 +41,7 @@ runPage<Game, Move, Move>({
   move: makeMove,
   undo,
   canUndo,
+  askFirst: true,
   isWon: (g) => outcome(g) === 1,
   isOver: (g) => outcome(g) !== null,
   isDraw: (g) => outcome(g) === 0,

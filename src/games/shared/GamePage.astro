@@ -20,7 +20,7 @@ const totals = versus ? [['won', 'Won'], ['lost', 'Lost'], ['drawn', 'Drawn'], [
 <footer><button id="new">New</button><button id="undo">Undo</button><button id="hint">Hint</button><button id="open-menu">Menu</button></footer>
 
 <dialog id="new-game" aria-labelledby="new-title">
-<h2 id="new-title">New game</h2><p id="new-text"></p>
+<h2 id="new-title" tabindex={versus ? -1 : undefined} autofocus={versus}>New game</h2><p id="new-text"></p>
 <slot name="deal" />
 <div hidden={!deals}><label>Deal number, if you want a certain one<input id="deal-number" type="number" inputmode="numeric" min="1" placeholder="Random" /></label>
 <p class="err" id="deal-error" role="alert" hidden>Use a whole number from 1 to 999999.</p>

@@ -62,6 +62,8 @@ export interface GameSpec<G extends GameState, M, S> {
   isDraw?(game: G): boolean;
   /** Only needed if there can be moves that aren't the player's to take back */
   canUndo?(game: G): boolean;
+  /** Open the New game box when there's no game in progress, for games with a choice that shouldn't be made for the player */
+  askFirst?: boolean;
   /** The other side's move, or null if it's the player's turn or the signal stopped it */
   reply?(game: G, signal: AbortSignal): Promise<M | null>;
   canFinish(game: G): boolean;
@@ -82,6 +84,8 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   const newDialog = $<HTMLDialogElement>('new-game'), menu = $<HTMLDialogElement>('menu');
   let game: G;
   let finishing = false;
+  /** The player hasn't picked a first game yet, so the other side has to wait */
+  let asking = false;
 
   // ---- Messages ----
 
@@ -127,7 +131,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     $<HTMLButtonElement>('undo').disabled = !(spec.canUndo?.(game) ?? game.log.length) || over() || finishing;
     $('finish').hidden = finishing || !spec.canFinish(game);
     save();
-    if (spec.reply && !over()) void waitForReply(spec.reply);
+    if (spec.reply && !over() && !asking) void waitForReply(spec.reply);
   }
 
   async function waitForReply(reply: NonNullable<typeof spec.reply>) {
@@ -173,6 +177,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   }
 
   function start(next: G) {
+    asking = false;
     finishing = false;
     table.locked = false;
     newDialog.close();
@@ -238,6 +243,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
       (done ? spec.text.won(game) : game.moves ? 'A new game ends the one in progress.' : spec.text.newGame);
     enterVariant = link?.variant ?? spec.variant?.(game);
     $('again').textContent = done ? 'Replay this deal' : 'Restart this deal';
+    $('keep').hidden = asking;
     $('keep').textContent = done ? 'Close' : 'Keep playing';
     dealInput.value = link ? String(link.number) : '';
     $('deal-error').hidden = true;
@@ -284,6 +290,11 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   });
   $('again').onclick = () => start(spec.restart(game));
   $('keep').onclick = () => newDialog.close();
+  newDialog.addEventListener('close', () => {
+    if (!asking) return;
+    asking = false; // closed with Esc, so play the game that's showing
+    show(game, false);
+  });
   $('close-menu').onclick = () => menu.close();
   dealInput.max = String(MAX_DEAL);
   dealInput.onkeydown = (ev) => { if (ev.key === 'Enter') dealNew(enterVariant); };
@@ -319,6 +330,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   const saved = spec.load();
   const link = takeLink();
   const playable = saved && !(spec.isOver ?? spec.isWon)(saved) ? saved : null;
+  asking = !!spec.askFirst && !playable?.moves;
   if (playable && (playable.moves > 0 || !link)) {
     show(playable, false);
     // Don't throw away a game in progress because someone followed a link
@@ -327,5 +339,6 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   } else {
     show(spec.create(link?.number ?? spec.random(), link?.variant ?? (saved ? spec.variant?.(saved) : undefined)), false);
   }
+  if (asking) openNew();
   addEventListener('hashchange', () => { const next = takeLink(); if (next) openNew(next); });
 }
