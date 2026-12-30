@@ -1,7 +1,7 @@
 // The solitaire page
 import { randomDealNumber } from '../shared/cards.ts';
 import { suitArt } from '../shared/card-art.ts';
-import { runPage } from '../shared/page.ts';
+import { runCardGame } from '../shared/card-game.ts';
 import { clock } from '../shared/stats.ts';
 import { read } from '../shared/storage.ts';
 import * as rules from './engine.ts';
@@ -11,7 +11,7 @@ import { OLD_SAVE_KEY, SAVE_KEY, STATS_KEY } from './keys.ts';
 
 const REDEAL = '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff90" stroke-width="2.5" stroke-linecap="round"><path d="M19 12a7 7 0 1 1-2-5M17.500 2.500V7H13"/></svg>';
 
-runPage<Game, rules.Move>({
+runCardGame<Game, rules.Move>({
   saveKey: SAVE_KEY,
   statsKey: STATS_KEY,
   load() {

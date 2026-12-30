@@ -1,6 +1,6 @@
 // The FreeCell page
 import { suitArt } from '../shared/card-art.ts';
-import { runPage } from '../shared/page.ts';
+import { runCardGame } from '../shared/card-game.ts';
 import { clock } from '../shared/stats.ts';
 import { read } from '../shared/storage.ts';
 import * as rules from './engine.ts';
@@ -8,7 +8,7 @@ import { dealHash, fromSave, makeMove, newGame, parseDealHash, restart, toSave, 
 import { hint } from './hints.ts';
 import { SAVE_KEY, STATS_KEY } from './keys.ts';
 
-runPage<Game, rules.Move>({
+runCardGame<Game, rules.Move>({
   saveKey: SAVE_KEY,
   statsKey: STATS_KEY,
   load: () => fromSave(read(SAVE_KEY)),
