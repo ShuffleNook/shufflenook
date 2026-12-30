@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deal, dealWithAnswer, hint, isFree, isStuck, isWon, openPairs, play, replay, tilesLeft, type Position } from '../src/games/mahjong/engine.ts';
+import { ATTEMPTS, deal, dealWithAnswer, hint, isFree, isStuck, isWon, openPairs, play, replay, tilesLeft, type Position } from '../src/games/mahjong/engine.ts';
 import { dealHash, fromSave, makeMove, newGame, parseDealHash, restart, toSave, undo, type Game } from '../src/games/mahjong/game.ts';
 import { LAYOUTS, NEIGHBORS, type LayoutName } from '../src/games/mahjong/layouts.ts';
 import { kindOf, matches, tileName } from '../src/games/mahjong/tiles.ts';
@@ -45,7 +45,8 @@ test('a deal has the right tiles and never changes', () => {
 
 test('every deal can be won', () => {
   for (const name of NAMES) for (let n = 1; n <= 300; n++) {
-    const { pos, answer } = dealWithAnswer(n, name);
+    const { pos, answer, attempt } = dealWithAnswer(n, name);
+    assert.ok(attempt <= ATTEMPTS / 4, 'a layout this hard to fill could run out of tries on some deals');
     assert.ok(isWon(replay(pos, answer)!), `${name} ${n}`);
   }
 });

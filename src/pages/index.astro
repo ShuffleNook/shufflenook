@@ -101,30 +101,36 @@ import * as solitaire from '../games/solitaire/keys.ts';
 import * as freecell from '../games/freecell/keys.ts';
 import * as spider from '../games/spider/keys.ts';
 import * as mahjong from '../games/mahjong/keys.ts';
-const last = read(LAST_GAME_KEY);
-let won = 0;
 const games: [id: string, name: string, save: string, stats: string[]][] = [
   ['solitaire', 'solitaire', solitaire.SAVE_KEY, [solitaire.STATS_KEY]],
   ['freecell', 'FreeCell', freecell.SAVE_KEY, [freecell.STATS_KEY]],
   ['spider', 'Spider', spider.SAVE_KEY, Object.values(spider.STATS_KEYS)],
   ['mahjong', 'Mahjong', mahjong.SAVE_KEY, Object.values(mahjong.STATS_KEYS)],
 ];
-for (const [id, name, save, stats] of games) {
-  const saved = read(save) as { inProgress?: unknown } | null;
-  const verb = saved?.inProgress === true ? 'Continue' : 'Play';
-  const button = document.querySelector(`#games a[href="/${id}"]`)!;
-  button.textContent = verb;
-  button.setAttribute('aria-label', `${verb} ${name}`);
-  if (id === last) {
-    const play = document.getElementById('play') as HTMLAnchorElement;
-    play.textContent = `${verb} ${name}`;
-    play.href = `/${id}`;
+const play = document.getElementById('play') as HTMLAnchorElement, past = document.getElementById('past')!;
+
+function refresh() {
+  const last = read(LAST_GAME_KEY);
+  const [current] = games.filter(([id]) => id === last).concat([games[0]]);
+  let won = 0;
+  for (const game of games) {
+    const [id, name, save, stats] = game;
+    const saved = read(save) as { inProgress?: unknown } | null;
+    const verb = saved?.inProgress === true ? 'Continue' : 'Play';
+    const button = document.querySelector(`#games a[href="/${id}"]`)!;
+    button.textContent = verb;
+    button.setAttribute('aria-label', `${verb} ${name}`);
+    if (game === current) {
+      play.textContent = `${verb} ${name}`;
+      play.href = `/${id}`;
+    }
+    for (const key of stats) won += parseStats(read(key)).won;
   }
-  for (const key of stats) won += parseStats(read(key)).won;
-}
-if (won) {
-  const past = document.getElementById('past')!;
   past.textContent = `You've won ${won} ${won === 1 ? 'game' : 'games'} on this device.`;
-  past.hidden = false;
+  past.hidden = !won;
 }
+
+refresh();
+// The Back button can bring this page back as it was left, from before the game that was just played
+addEventListener('pageshow', (ev) => { if (ev.persisted) refresh(); });
 </script>

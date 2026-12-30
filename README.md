@@ -87,6 +87,10 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 
 Give `runPage` a `surface`, which draws the game and turns taps and keys into moves. The rest of the page comes with it. `src/games/mahjong/` works this way.
 
+### Adding a mahjong layout
+
+Add its places to `layouts.ts`, its stats name to `keys.ts`, and its name and button to `main.ts` and `mahjong.astro`. Then run `npm run check-deals its-name`, which builds all 999,999 deals and plays each one to a win. It takes several minutes.
+
 ## Things to keep stable
 
 - **Storage names** in each game's `keys.ts`. Changing them loses people's games and stats.

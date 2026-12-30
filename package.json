@@ -8,6 +8,7 @@
     "dev": "astro dev",
     "test": "node --test tests/*.test.ts",
     "check": "astro check",
+    "check-deals": "node scripts/check-deals.ts",
     "build": "npm test && npm run check && astro build",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy"

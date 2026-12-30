@@ -128,7 +128,6 @@ export class TileTable implements Surface<Game, Pair> {
       el.classList.add('no');
       return say('That tile is blocked. Its top and one long side need to be clear.', true);
     }
-    this.cursor = i;
     this.focus(i, this.board.contains(document.activeElement));
     const first = this.picked;
     if (first === i) this.pick(null);

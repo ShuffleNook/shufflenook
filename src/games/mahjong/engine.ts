@@ -14,6 +14,8 @@ export interface Position {
 }
 
 const COUNT = 144;
+/** Tries at an order before giving up. No deal comes close: `npm run check-deals` goes through all of them. */
+export const ATTEMPTS = 200;
 
 /** Nothing on top, and nothing against its left side or its right side */
 export function isFree({ layout, tiles }: Pick<Position, 'layout' | 'tiles'>, place: number) {
@@ -39,7 +41,7 @@ function shuffled<T>(list: T[], next: () => number) {
  * such as when the only two places left are one on top of the other.
  */
 function fill(layout: LayoutName, places: number[], pairs: [Tile, Tile][], next: () => number) {
-  for (let attempt = 0; attempt < 200; attempt++) {
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     const table: (Tile | null)[] = Array(COUNT).fill(null), tiles = table.slice();
     for (const i of places) table[i] = 0;
     const order: Move[] = [];
@@ -51,7 +53,7 @@ function fill(layout: LayoutName, places: number[], pairs: [Tile, Tile][], next:
       table[a] = table[b] = null;
       order.push([a, b]);
     }
-    if (order.length === pairs.length) return { tiles, order };
+    if (order.length === pairs.length) return { tiles, order, attempt };
   }
   return null;
 }
@@ -62,8 +64,8 @@ export function dealWithAnswer(number: number, layout: LayoutName) {
   // The flowers and the seasons are in a different order in each deal, so any two can end up as a pair
   const tiles = Array.from({ length: 34 * 4 }, (_, i) => i).concat(shuffled([136, 137, 138, 139], next), shuffled([140, 141, 142, 143], next));
   const pairs = Array.from({ length: COUNT / 2 }, (_, i): [Tile, Tile] => [tiles[i * 2], tiles[i * 2 + 1]]);
-  const { tiles: placed, order } = fill(layout, LAYOUTS[layout].map((_, i) => i), pairs, next)!;
-  return { pos: { layout, number, tiles: placed, shuffles: 0 } as Position, answer: order };
+  const { tiles: placed, order, attempt } = fill(layout, LAYOUTS[layout].map((_, i) => i), pairs, next)!;
+  return { pos: { layout, number, tiles: placed, shuffles: 0 } as Position, answer: order, attempt };
 }
 export const deal = (number: number, layout: LayoutName) => dealWithAnswer(number, layout).pos;
 
