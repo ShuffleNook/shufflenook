@@ -4,8 +4,8 @@ import { cardName, isRed, type Card } from './cards.ts';
 
 export interface Size { w: number; h: number; gap: number; width: number; height: number }
 type Point = [x: number, y: number];
-/** [card, face up] for each card in each pile */
-export type Piles = [Card, 0 | 1][][];
+/** [card, face up] for each card in each pile. Each card on the table has its own number. */
+export type Piles = [card: number, up: 0 | 1][][];
 
 export interface TableOptions {
   /** One per pile, in pile order. A bare slot has no outline and can't be selected while empty. */
@@ -16,8 +16,11 @@ export interface TableOptions {
   across: number;
   /** Which space a pile sits in: across from the left, and row 0 or 1. Row 1 holds the columns. */
   place(pile: number): [across: number, row: 0 | 1];
-  /** How many of a top row pile's cards show side by side. 1 if left out. */
-  fan?(pile: number): number;
+  /** How far right a card in a top row pile sits, in card widths. 0 if left out. */
+  shift?(pile: number, index: number, count: number): number;
+  /** For games with more than one deck: how many cards there are, and which ordinary card each one shows */
+  cards?: number;
+  face?(card: number): Card;
   canLift(pile: number, index: number): boolean;
   targets(pile: number, index: number): number[];
   /** Piles that accept a drop meant for this one, such as any foundation */
@@ -41,10 +44,12 @@ export class CardTable {
 
   private piles: Piles = [];
   private cards: HTMLElement[] = [];
+  /** The face drawn on each card so far */
+  private drawn: Card[] = [];
   private slots: HTMLButtonElement[] = [];
   private at: Point[] = [];
   private size: Size = { w: 0, h: 0, gap: 0, width: 0, height: 0 };
-  private drag: { id: number; pile: number; index: number; x: number; y: number; dx: number; dy: number; run: Card[]; moved: boolean } | null = null;
+  private drag: { id: number; pile: number; index: number; x: number; y: number; dx: number; dy: number; run: number[]; moved: boolean } | null = null;
   private held: { pile: number; index: number; to: number[] } | null = null;
   private cursor: [pile: number, index: number] = [0, 0];
   private lastPointer = -1000;
@@ -59,9 +64,8 @@ export class CardTable {
       this.slots.push(el);
       board.append(el);
     });
-    for (let c = 0; c < 52; c++) {
+    for (let c = 0; c < (game.cards ?? 52); c++) {
       const el = document.createElement('div');
-      el.innerHTML = cardSvg(c);
       el.setAttribute('role', 'button');
       this.cards.push(el);
       board.append(el);
@@ -100,10 +104,11 @@ export class CardTable {
       const points = this.spread(i);
       const stacked = !this.isSpread(i);
       pile.forEach(([c, up], k) => {
-        const el = this.cards[c], point = points[k], [x, y] = point;
+        const el = this.cards[c], point = points[k], [x, y] = point, face = this.face(c);
+        if (this.drawn[c] !== face) { el.innerHTML = cardSvg(face); this.drawn[c] = face; }
         const moving = animate && old[c] && (old[c][0] !== x || old[c][1] !== y);
         this.at[c] = point;
-        el.className = `card${isRed(c) ? ' red' : ''}${up ? '' : ' down'}${stacked && k < pile.length - 3 ? ' flat' : ''}`;
+        el.className = `card${isRed(face) ? ' red' : ''}${up ? '' : ' down'}${stacked && k < pile.length - 3 ? ' flat' : ''}`;
         el.style.transform = `translate(${x}px,${y}px)`;
         el.style.zIndex = String(k + (moving ? 200 : 1));
         if (moving) setTimeout(() => { if (!this.drag && this.at[c] === point) el.style.zIndex = String(k + 1); }, 230);
@@ -131,7 +136,7 @@ export class CardTable {
 
   private measure(width: number, height: number) {
     const n = this.game.across;
-    const gap = Math.max(n > 7 ? 3 : 4, Math.min(16, width * 0.015));
+    const gap = Math.max(n > 7 ? 3 : 4, Math.min(16, width * (n > 8 ? 0.009 : 0.015)));
     const w = Math.floor(Math.max(28, Math.min((width - (n - 1) * gap) / n, 118, height / 4.6)));
     return { w, h: Math.round(w * 1.42), gap };
   }
@@ -145,13 +150,12 @@ export class CardTable {
   private spread(pile: number): Point[] {
     const { w, h, height } = this.size, cards = this.piles[pile], [x, y0] = this.slotAt(pile);
     if (!this.isSpread(pile)) {
-      const shown = this.game.fan?.(pile) ?? 1, first = Math.max(0, cards.length - shown);
-      return cards.map((_, k) => [x + w * 0.4 * Math.max(0, k - first), y0]);
+      return cards.map((_, k) => [x + w * (this.game.shift?.(pile, k, cards.length) ?? 0), y0]);
     }
     // Long columns squeeze up to stay on the table. Small cards spread out, so they're easier to tap.
     const steps = cards.map(([, up]) => h * (up ? 0.31 : 0.13));
     const total = steps.slice(0, -1).reduce((a, b) => a + b, 0);
-    const squeeze = Math.min(w < 60 ? 1.3 : 1, (height - y0 - h) / (total || 1));
+    const squeeze = Math.min(w < 40 ? 1.6 : w < 60 ? 1.3 : 1, (height - y0 - h) / (total || 1));
     let y = y0;
     return cards.map((_, k) => { const at: Point = [x, y]; y += steps[k] * squeeze; return at; });
   }
@@ -170,9 +174,9 @@ export class CardTable {
   describe = (pile: number, index = this.piles[pile].length - 1) => this.name(pile, index).replace(/^Empty/, 'the empty');
 
   /** Bounces the cards off the table, in this order. Returns how long it takes in ms. */
-  celebrate(order: Card[]) {
+  celebrate(order: number[]) {
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return 300;
-    const { width, height, h } = this.size, floor = height - h;
+    const { width, height, h } = this.size, floor = height - h, wait = Math.min(45, 2340 / order.length);
     order.forEach((c, n) => {
       const [x, y] = this.at[c], drift = (Math.random() < 0.5 ? -1 : 1) * width * (0.5 + Math.random() * 0.6);
       const to = (t: number, top: number) => `translate(${x + drift * t}px,${top}px)`;
@@ -180,11 +184,12 @@ export class CardTable {
         { transform: to(0, y), easing: 'ease-in' }, { transform: to(0.35, floor), easing: 'ease-out', offset: 0.35 },
         { transform: to(0.55, floor * 0.45), easing: 'ease-in', offset: 0.55 }, { transform: to(0.75, floor), easing: 'ease-out', offset: 0.75 },
         { transform: to(0.87, floor * 0.75), easing: 'ease-in', offset: 0.87 }, { transform: to(1.5, height + h) },
-      ], { duration: 1900, delay: 300 + n * 45 });
+      ], { duration: 1900, delay: 300 + n * wait });
     });
     return 3600;
   }
 
+  private face = (card: number): Card => this.game.face?.(card) ?? card;
   private isSpread = (pile: number) => this.game.place(pile)[1] === 1;
   private element = (pile: number, index: number) =>
     this.piles[pile][index] ? this.cards[this.piles[pile][index][0]] : this.slots[pile];
@@ -192,7 +197,7 @@ export class CardTable {
   private name(pile: number, index: number) {
     const slot = this.piles[pile][index];
     if (this.game.isButton?.(pile)) return this.game.buttonLabel!(pile);
-    return slot ? (slot[1] ? cardName(slot[0]) : 'Face-down card') : `Empty ${this.game.slots[pile].label}`;
+    return slot ? (slot[1] ? cardName(this.face(slot[0])) : 'Face-down card') : `Empty ${this.game.slots[pile].label}`;
   }
 
   private spotOf(target: EventTarget | null): [number, number] | null {

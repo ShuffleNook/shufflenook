@@ -1,0 +1,11 @@
+---
+import GamePage from '../games/shared/GamePage.astro';
+---
+<GamePage name="Spider" score guide="/blog/how-to-play-spider"
+  title="Play Spider solitaire free | ShuffleNook"
+  description="Play Spider solitaire free in your browser with one, two or four suits, plus undo and hints. No ads and no account.">
+<Fragment slot="deal"><button class="go" data-deal="1">One suit, easiest</button><button class="go" data-deal="2">Two suits</button><button class="go" data-deal="4">Four suits, hardest</button></Fragment>
+<Fragment slot="how">Build down from king to ace in any suit, but only cards of one suit move together. A full run of one suit leaves the table, and eight of them win the game. Tap the stock to deal a card to every column.</Fragment>
+<Fragment slot="keys"><dt>D</dt><dd>Deal from the stock</dd></Fragment>
+<script>import '../games/spider/main.ts';</script>
+</GamePage>

@@ -10,7 +10,7 @@ const blog = defineCollection({
     date: z.coerce.date(),
     updated: z.coerce.date().optional(),
     /** The game its button opens */
-    play: z.enum(['solitaire', 'freecell']).default('solitaire'),
+    play: z.enum(['solitaire', 'freecell', 'spider']).default('solitaire'),
     draft: z.boolean().default(false),
   }),
 });

@@ -8,13 +8,14 @@ export async function getStaticPaths() {
 }
 const { post } = Astro.props;
 const { title, description, date, updated, play } = post.data;
+const names = { solitaire: 'solitaire', freecell: 'FreeCell', spider: 'Spider' };
 const { Content } = await render(post);
 ---
 <Base title={`${title} | ShuffleNook`} description={description} type="article">
 <article>
 <div class="in top"><a href="/blog">All posts</a><h1>{title}</h1>
 <p>{showDate(date)}{updated && `, updated ${showDate(updated)}`}</p></div>
-<div class="page"><div class="in body"><Content /><a class="go" href={`/${play}`}>Play {play === 'freecell' ? 'FreeCell' : play}</a></div></div>
+<div class="page"><div class="in body"><Content /><a class="go" href={`/${play}`}>Play {names[play]}</a></div></div>
 </article>
 </Base>
 <style>

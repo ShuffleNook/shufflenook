@@ -23,12 +23,12 @@ const { name, title, description, guide, score = false } = Astro.props;
 <label>Deal number, if you want a certain one<input id="deal-number" type="number" inputmode="numeric" min="1" placeholder="Random" /></label>
 <p class="err" id="deal-error" role="alert" hidden>Use a whole number from 1 to 999999.</p>
 <button id="again">Restart this deal</button><button id="keep">Keep playing</button>
-<dl id="new-stats"><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl>
+<div id="new-stats"><p class="stats-for" hidden></p><dl><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl></div>
 </dialog>
 
 <dialog id="menu" aria-labelledby="menu-title">
 <h2 id="menu-title">Menu</h2>
-<dl id="menu-stats"><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl>
+<div id="menu-stats"><p class="stats-for" hidden></p><dl><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl></div>
 <h3>How to play</h3>
 <p><slot name="how" /> <a href={guide}>Read the full guide</a></p>
 <label>When I tap a card<select id="tap"><option value="auto">Play its best move</option><option value="choose">Let me choose where it goes</option></select></label>

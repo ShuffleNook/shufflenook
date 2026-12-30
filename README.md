@@ -67,6 +67,7 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 | `src/games/shared/` | Cards, table, stats and styles for every card game |
 | `src/games/solitaire/` | Klondike rules, hints, saving and page setup |
 | `src/games/freecell/` | FreeCell rules, solver, hints, saving and page setup |
+| `src/games/spider/` | Spider rules, hints, saving and page setup |
 | `tests/` | Tests for everything that doesn't need a browser |
 | `integrations/` | Builds the offline service worker |
 | `src/layouts/Base.astro` | Header and footer |
@@ -76,7 +77,7 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 
 `src/games/shared/` does most of the work: `table.ts` handles drawing, dragging, tapping, keys and screen readers, and `page.ts` runs the toolbar, dialogs, timer, stats, links and saving. A new game needs:
 
-1. A folder in `src/games/` with its rules, and a `main.ts` that describes the game to `runPage`. `src/games/freecell/` is a good one to copy.
+1. A folder in `src/games/` with its rules, and a `main.ts` that describes the game to `runPage`. `src/games/freecell/` is a good one to copy, or `src/games/spider/` for a game with two decks.
 2. A page in `src/pages/` that uses `GamePage.astro`.
 3. Tests for its rules and saved games.
 4. A link on the home page and a how-to post.
@@ -84,7 +85,7 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 ## Things to keep stable
 
 - **Storage names** in each game's `keys.ts`. Changing them loses people's games and stats.
-- **How cards are dealt:** `shuffledDeck` in `src/games/shared/cards.ts` for solitaire and `deal` in `src/games/freecell/engine.ts`. Changing either alters every shared deal and saved game. Tests guard both.
+- **How cards are dealt:** `shuffledDeck` in `src/games/shared/cards.ts` for solitaire and the `deal` functions in `src/games/freecell/engine.ts` and `src/games/spider/engine.ts`. Changing any of them alters every shared deal and saved game. Tests guard all three.
 
 ## Offline play
 

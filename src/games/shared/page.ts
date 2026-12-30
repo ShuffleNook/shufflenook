@@ -1,5 +1,5 @@
 // Runs a card game's page: toolbar, dialogs, timer, stats, saving, links and hints.
-// Each game describes itself with a GameSpec. See solitaire/main.ts and freecell/main.ts.
+// Each game describes itself with a GameSpec. See solitaire/main.ts, freecell/main.ts and spider/main.ts.
 import { isDealNumber, MAX_DEAL } from './cards.ts';
 import { HintRequest } from './hint-request.ts';
 import { setUpInstall } from './install.ts';
@@ -26,7 +26,8 @@ export interface Hint { spot?: [pile: number, index: number, to?: number]; messa
 
 export interface GameSpec<G extends GameState, M> {
   saveKey: string;
-  statsKey: string;
+  /** Games that vary a lot in difficulty can keep separate stats */
+  statsKey: string | ((game: G) => string);
   load(): G | null;
   toSave(game: G): unknown;
   /** A deal number to use when the player doesn't ask for one */
@@ -47,10 +48,13 @@ export interface GameSpec<G extends GameState, M> {
   tap(game: G, pile: number, index: number): M | 'nowhere' | null;
   pileMove(from: number, index: number, to: number): M;
   score?(game: G): number;
-  keys?: Record<string, M>;
+  /** Keys that tap a pile, such as D for the stock */
+  keys?: Record<string, number>;
+  /** Something to tell the player after a move */
+  news?(before: G, after: G): string | null;
   hash(game: G): string;
   parseHash(hash: string): DealLink | null;
-  text: { /** Shown if a hint takes a while */ thinking?: string; newGame: string; won(game: G): string; link(link: DealLink): string };
+  text: { /** Shown if a hint takes a while */ thinking?: string; newGame: string; won(game: G): string; /** What the stats cover, if not the whole game */ stats?(game: G): string; link(link: DealLink): string };
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -81,20 +85,23 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
 
   const table = new CardTable($('board'), {
     ...spec.table(() => game),
-    tap(pile, index) {
-      const move = spec.tap(game, pile, index);
-      if (move === 'nowhere') table.refuse(pile, index);
-      else if (move !== null) act(move);
-    },
+    tap: tapPile,
     move: (from, index, to) => act(spec.pileMove(from, index, to)),
     say: (message, visible) => (visible ? say(message) : announce(message)),
   });
 
   // ---- Playing ----
 
+  function tapPile(pile: number, index: number) {
+    const move = spec.tap(game, pile, index);
+    if (move === 'nowhere') table.refuse(pile, index);
+    else if (move !== null) act(move);
+  }
+
   const won = () => spec.isWon(game);
   const save = () => write(spec.saveKey, spec.toSave(game));
-  const stats = () => parseStats(read(spec.statsKey));
+  const statsKey = () => (typeof spec.statsKey === 'string' ? spec.statsKey : spec.statsKey(game));
+  const stats = () => parseStats(read(statsKey()));
 
   function show(next: G, animate = true) {
     hints.cancel(); // whatever it was looking at has changed
@@ -114,21 +121,26 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     if (!next) return;
     if (!next.counted) {
       const s = stats();
-      write(spec.statsKey, { ...s, played: s.played + 1 });
+      write(statsKey(), { ...s, played: s.played + 1 });
       next = { ...next, counted: true };
     }
+    const news = spec.news?.(game, next);
     show(next);
     if (won()) win();
+    else if (news) say(news);
   }
 
   function win() {
+    $('say').hidden = true;
     let s = withBest(stats(), game.seconds);
     if (!game.wonCounted) s = { ...s, won: s.won + 1 };
-    write(spec.statsKey, s);
+    write(statsKey(), s);
     game = { ...game, wonCounted: true };
     finishing = false;
     save();
-    const order = Array.from({ length: 52 }, (_, n) => (n % 4) * 13 + 12 - Math.floor(n / 4));
+    // The top card of each full pile, then the next one down, and so on
+    const full = spec.piles(game).filter((pile) => pile.length);
+    const order = Array.from({ length: 13 }, (_, n) => full.map((pile) => pile[12 - n][0])).flat();
     const finished = game;
     setTimeout(() => { if (game === finished && !menu.open) openNew(); }, table.celebrate(order));
   }
@@ -177,6 +189,9 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
 
   function fillStats(root: HTMLElement) {
     const s = stats();
+    const label = root.querySelector<HTMLElement>('.stats-for')!;
+    label.textContent = spec.text.stats?.(game) ?? '';
+    label.hidden = !label.textContent;
     root.querySelector('[data-won]')!.textContent = String(s.won);
     root.querySelector('[data-rate]')!.textContent = winRate(s);
     root.querySelector('[data-best]')!.textContent = s.best ? clock(s.best) : '–';
@@ -261,7 +276,10 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     else if (key === 'h') void showHint();
     else if (key === 'n') { ev.preventDefault(); openNew(); }
     else if (key === 'm' || key === '?') openMenu();
-    else if (spec.keys && key in spec.keys && !finishing) act(spec.keys[key]);
+    else if (spec.keys && key in spec.keys && !finishing && !won()) {
+      const pile = spec.keys[key];
+      tapPile(pile, spec.piles(game)[pile].length - 1);
+    }
   });
 
   setInterval(() => {

@@ -30,10 +30,10 @@ function random(seed: number) {
 }
 
 /** The deck for a deal number. Changing this breaks shared deals, saved games and any score checks. */
-export function shuffledDeck(deal: number): Card[] {
+export function shuffledDeck(deal: number, size = 52): Card[] {
   const next = random(deal);
-  const deck = Array.from({ length: 52 }, (_, i) => i);
-  for (let i = 51; i > 0; i--) {
+  const deck = Array.from({ length: size }, (_, i) => i);
+  for (let i = size - 1; i > 0; i--) {
     const j = Math.floor(next() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
