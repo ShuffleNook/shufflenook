@@ -20,8 +20,10 @@ function court(r: number, s: number) {
 export function cardSvg(c: Card) {
  const s=suitOf(c),r=rankOf(c),t=RANKS[r],corner=`<text x="14" y="22" font-size="${r===9?20:23}" text-anchor="middle"${r===9?' textLength="19"':''}>${t}</text>${use(s,14,33,14)}`;
  let big,mid;
- if(r>9){const f=court(r-10,s);big=`<g transform="translate(-45 0) scale(1.9)">${f}</g>`;
+ if(r>9){const f=court(r-10,s);big=`<g transform="translate(-45 21) scale(1.9)">${f}</g>`;
   mid=`<rect x="26" y="14" width="48" height="114" fill="#fbf0d2" stroke="currentColor"/>${f}<g transform="rotate(180 50 71)">${f}</g><path d="M26 71h48" stroke="#e9b93f" stroke-width="3"/>`}
  else{big=use(s,50,92,66);mid=PIPS[r].map(([x,y])=>use(s,x,y,r?17:46,y>71)).join('')}
  return`<svg viewBox="0 0 100 142"><g class="big">${big}<text x="6" y="36" font-size="42"${r===9?' textLength="42" lengthAdjust="spacingAndGlyphs"':''}>${t}</text>${use(s,80,22,28)}</g><g class="pip">${mid}${corner}<g transform="rotate(180 50 71)">${corner}</g></g></svg>`;
 }
+
+export const suitArt = (s: number) => `<svg viewBox="0 0 32 32"><use href="#s${s}"/></svg>`;

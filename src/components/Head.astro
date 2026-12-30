@@ -19,4 +19,4 @@ const url = new URL(Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/', 
 <meta property="og:description" content={description} />
 <meta property="og:type" content={type} />
 <meta property="og:url" content={url} />
-{import.meta.env.PROD && <script is:inline>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>}
+<script>import './register-sw.ts';</script>

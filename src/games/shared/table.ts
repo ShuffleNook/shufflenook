@@ -4,27 +4,33 @@ import { cardName, isRed, type Card } from './cards.ts';
 
 export interface Size { w: number; h: number; gap: number; width: number; height: number }
 type Point = [x: number, y: number];
-type Piles = [Card, 0 | 1][][];
+/** [card, face up] for each card in each pile */
+export type Piles = [Card, 0 | 1][][];
 
 export interface TableOptions {
   /** One per pile, in pile order. A bare slot has no outline and can't be selected while empty. */
   slots: { label: string; art?: string; bare?: boolean }[];
   /** Pile numbers in each row, left to right, for the arrow keys */
   rows: number[][];
-  size(width: number, height: number): Pick<Size, 'w' | 'h' | 'gap'>;
-  slotAt(pile: number, size: Size): Point;
-  /** Where each card in a pile sits */
-  spread(pile: number, cards: Piles[number], size: Size): Point[];
+  /** How many piles fit across the table */
+  across: number;
+  /** Which space a pile sits in: across from the left, and row 0 or 1. Row 1 holds the columns. */
+  place(pile: number): [across: number, row: 0 | 1];
+  /** How many of a top row pile's cards show side by side. 1 if left out. */
+  fan?(pile: number): number;
   canLift(pile: number, index: number): boolean;
   targets(pile: number, index: number): number[];
   /** Piles that accept a drop meant for this one, such as any foundation */
   zones?(pile: number): number[];
   /** True for piles that act when tapped instead of being picked up, such as the stock */
-  isButton(pile: number): boolean;
-  buttonLabel(pile: number): string;
+  isButton?(pile: number): boolean;
+  buttonLabel?(pile: number): string;
+  /** Why cards that look movable can't go anywhere, if there's more to say than "no" */
+  whyNot?(pile: number, index: number): string | null;
   tap(pile: number, index: number): void;
   move(from: number, index: number, to: number): void;
-  say(message: string): void;
+  /** Visible messages show on the table. The rest are only for screen readers. */
+  say(message: string, visible?: boolean): void;
 }
 
 export class CardTable {
@@ -74,24 +80,24 @@ export class CardTable {
   }
 
   draw(piles: Piles, animate = true) {
-    const { board, game } = this;
+    const { board } = this;
     const hadFocus = board.contains(document.activeElement);
     this.piles = piles;
     this.held = null;
     const width = board.clientWidth, height = board.clientHeight;
-    const size = (this.size = { width, height, ...game.size(width, height) });
+    const size = (this.size = { width, height, ...this.measure(width, height) });
     board.style.setProperty('--w', `${size.w}px`);
     board.style.setProperty('--h', `${size.h}px`);
     board.classList.toggle('wide', size.w >= 76);
     this.slots.forEach((el, i) => {
-      const [x, y] = game.slotAt(i, size);
+      const [x, y] = this.slotAt(i);
       el.style.transform = `translate(${x}px,${y}px)`;
       el.classList.remove('hint', 'target');
     });
     const old = this.at;
     this.at = [];
     piles.forEach((pile, i) => {
-      const points = game.spread(i, pile, size);
+      const points = this.spread(i);
       const stacked = !this.isSpread(i);
       pile.forEach(([c, up], k) => {
         const el = this.cards[c], point = points[k], [x, y] = point;
@@ -112,7 +118,42 @@ export class CardTable {
     el.classList.remove('no');
     void el.offsetWidth; // restarts the animation
     el.classList.add('no');
-    this.game.say(`${this.name(pile, index)} has nowhere to go right now.`);
+    if (!this.explain(pile, index)) this.game.say(`${this.name(pile, index)} has nowhere to go right now.`);
+  }
+
+  private explain(pile: number, index: number) {
+    const why = this.game.whyNot?.(pile, index);
+    if (why) this.game.say(why, true);
+    return !!why;
+  }
+
+  // ---- Layout ----
+
+  private measure(width: number, height: number) {
+    const n = this.game.across;
+    const gap = Math.max(n > 7 ? 3 : 4, Math.min(16, width * 0.015));
+    const w = Math.floor(Math.max(28, Math.min((width - (n - 1) * gap) / n, 118, height / 4.6)));
+    return { w, h: Math.round(w * 1.42), gap };
+  }
+
+  private slotAt(pile: number): Point {
+    const { w, h, gap, width } = this.size, n = this.game.across, [across, row] = this.game.place(pile);
+    return [(width - n * w - (n - 1) * gap) / 2 + across * (w + gap), row ? h + gap + 10 : 0];
+  }
+
+  /** Where each card in a pile sits */
+  private spread(pile: number): Point[] {
+    const { w, h, height } = this.size, cards = this.piles[pile], [x, y0] = this.slotAt(pile);
+    if (!this.isSpread(pile)) {
+      const shown = this.game.fan?.(pile) ?? 1, first = Math.max(0, cards.length - shown);
+      return cards.map((_, k) => [x + w * 0.4 * Math.max(0, k - first), y0]);
+    }
+    // Long columns squeeze up to stay on the table. Small cards spread out, so they're easier to tap.
+    const steps = cards.map(([, up]) => h * (up ? 0.31 : 0.13));
+    const total = steps.slice(0, -1).reduce((a, b) => a + b, 0);
+    const squeeze = Math.min(w < 60 ? 1.3 : 1, (height - y0 - h) / (total || 1));
+    let y = y0;
+    return cards.map((_, k) => { const at: Point = [x, y]; y += steps[k] * squeeze; return at; });
   }
 
   /** Lights up some cards, and a pile they could go to */
@@ -144,13 +185,13 @@ export class CardTable {
     return 3600;
   }
 
-  private isSpread = (pile: number) => this.game.rows.at(-1)!.includes(pile);
+  private isSpread = (pile: number) => this.game.place(pile)[1] === 1;
   private element = (pile: number, index: number) =>
     this.piles[pile][index] ? this.cards[this.piles[pile][index][0]] : this.slots[pile];
 
   private name(pile: number, index: number) {
     const slot = this.piles[pile][index];
-    if (this.game.isButton(pile)) return this.game.buttonLabel(pile);
+    if (this.game.isButton?.(pile)) return this.game.buttonLabel!(pile);
     return slot ? (slot[1] ? cardName(slot[0]) : 'Face-down card') : `Empty ${this.game.slots[pile].label}`;
   }
 
@@ -189,7 +230,7 @@ export class CardTable {
       const el = this.cards[c], last = k === p.length - 1;
       el.tabIndex = -1;
       el.setAttribute('aria-hidden', String(!this.canSelect(i, k)));
-      const where = this.game.isButton(i) ? '' : `, ${this.game.slots[i].label}`;
+      const where = this.game.isButton?.(i) ? '' : `, ${this.game.slots[i].label}`;
       el.setAttribute('aria-label', `${last && this.held?.to.includes(i) ? 'Move to ' : ''}${this.name(i, k)}${where}`);
     }));
     const el = this.element(pile, index);
@@ -231,7 +272,7 @@ export class CardTable {
       if (held.pile === pile && held.index === index) return;
     }
     this.cursor = [pile, index];
-    if (this.game.isButton(pile)) return this.game.tap(pile, index);
+    if (this.game.isButton?.(pile)) return this.game.tap(pile, index);
     if (!this.piles[pile].length || !this.game.canLift(pile, index)) return;
     if (pick) this.pickUp(pile, index, withKeys);
     else this.game.tap(pile, index);
@@ -263,8 +304,8 @@ export class CardTable {
       next = line[line.indexOf(pile) + step];
     } else {
       if (this.piles[pile][index + step] && this.canSelect(pile, index + step)) return this.setCursor(pile, index + step, true);
-      const x = this.game.slotAt(pile, this.size)[0];
-      const far = (i: number) => Math.abs(this.game.slotAt(i, this.size)[0] - x);
+      const x = this.slotAt(pile)[0];
+      const far = (i: number) => Math.abs(this.slotAt(i)[0] - x);
       next = rows[row + step]?.filter(usable).sort((a, b) => far(a) - far(b))[0];
     }
     if (next !== undefined) this.setCursor(next, this.piles[next].length - 1, true);
@@ -307,17 +348,21 @@ export class CardTable {
     const { w, h } = this.size;
     const x = this.at[d.run[0]][0] + d.dx, y = this.at[d.run[0]][1] + d.dy;
     let best: number | undefined, area = 0;
-    for (const to of this.game.targets(d.pile, d.index)) {
+    const targets = this.game.targets(d.pile, d.index);
+    for (const to of targets) {
       for (const zone of this.game.zones?.(to) ?? [to]) {
         if (zone === d.pile) continue;
         const top = this.isSpread(zone) ? this.piles[zone].at(-1) : undefined;
-        const [zx, zy] = top ? this.at[top[0]] : this.game.slotAt(zone, this.size);
+        const [zx, zy] = top ? this.at[top[0]] : this.slotAt(zone);
         const overlap = Math.max(0, w - Math.abs(x - zx)) * Math.max(0, h - Math.abs(y - zy));
         if (overlap > area) { area = overlap; best = to; }
       }
     }
     d.run.forEach((c) => { this.at[c] = [-1, -1]; }); // so they glide from where they were dropped
     if (best !== undefined) this.send(d.pile, d.index, best);
-    else this.draw(this.piles);
+    else {
+      this.draw(this.piles);
+      if (!targets.length) this.explain(d.pile, d.index);
+    }
   };
 }

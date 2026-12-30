@@ -2,6 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shufflenook",
   "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  // `wrangler preview` gives each branch its own address to try before it goes live. It needs this
+  // block even when empty. Settings for previews only, such as a test database, go here.
+  "previews": {},
   // Static files only for now. Accounts would add a "main" Worker and a D1 binding here.
   "assets": {
     "directory": "./dist",

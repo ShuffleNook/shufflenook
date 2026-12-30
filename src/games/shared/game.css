@@ -63,7 +63,8 @@ dialog a{color:#0c5133}
 .err{color:#a81f30;margin:6px 0 0}
 .keys{grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;margin:0}
 .keys dt{font-weight:700;color:#1b1b22}.keys dd{font:15px/1.4 system-ui,sans-serif}
-summary{cursor:pointer;padding:10px 0;font-weight:600;margin-top:12px}
-@media(hover:none){details{display:none}}
+#menu summary{cursor:pointer;padding:10px 0;font-weight:600;margin-top:12px}
+/* Touch screens have no use for the keyboard shortcuts */
+@media(hover:none){#menu details{display:none}}
 @media(max-width:480px){footer button{padding:0 4px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

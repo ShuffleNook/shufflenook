@@ -1,0 +1,60 @@
+---
+import Base from '../layouts/Base.astro';
+import CardSymbols from '../games/shared/CardSymbols.astro';
+const promises = [
+  ['No ads', 'Not on the page, and not between games.'],
+  ['No charge', 'Every game is free, and so is every feature.'],
+  ['No account', "Open a game and play. There's nothing to sign up for."],
+  ['No tracking', "We don't use analytics, ad networks or tracking cookies."],
+];
+---
+<Base title="About | ShuffleNook" description="ShuffleNook is a free home for classic games, with no ads, no charge, no account and no tracking. Here's why we made it and how it works.">
+<div class="in top"><h1>A quiet corner for classic games</h1>
+<p>People have been playing these games for generations with a deck of cards or a board on the kitchen table. Playing them online should be just as simple.</p></div>
+<div class="felt"><ul class="in hand">
+{promises.map(([name, text], i) => (
+<li class={i % 2 ? 'red' : ''}><svg viewBox="0 0 32 32" aria-hidden="true"><use href={`#s${i}`} /></svg><h2>{name}</h2><p>{text}</p></li>
+))}
+</ul></div>
+<div class="page"><div class="in">
+<section><h2>Why we made it</h2>
+<p>So many sites and apps now charge for solitaire, or make you sit through an ad before the next hand. These games are old, simple and belong to everyone, so we built a place to play them that stays out of your way.</p>
+<p>If we ever add things like multiplayer or leaderboards, they'll be free too, and you'll never need an account just to play.</p></section>
+<section><h2>Your games stay with you</h2>
+<p>Your current game, stats and settings are saved in your own browser and aren't sent to us. That also means they don't follow you to another phone or computer, and clearing your browser's data for this site erases them.</p>
+<p>Our web host, Cloudflare, handles the technical details needed to deliver the site, such as your IP address, like any web host does.</p></section>
+<section><h2>Fair deals</h2>
+<p>Cards are dealt at random, and nothing changes to make you win or lose. Every deal has a number, so you can play it again or see whether a friend can beat it.</p>
+<p>In solitaire, some deals can't be won, just like at the table. In FreeCell, we only pick random deals that we know can be.</p></section>
+<section><h2>Open to everyone</h2>
+<p>You can play by touch, mouse or keyboard, and we've labeled the cards and buttons for screen readers. Once you've visited, the games also work without a connection.</p>
+<p>The code is <a href="https://github.com/ShuffleNook/shufflenook">open source</a>, so anyone can see how it works or help make it better.</p></section>
+</div>
+<div class="in end"><h2>Tell us what to add next</h2><p>Found a bug, or missing a favorite game? <a href="https://github.com/ShuffleNook/shufflenook/issues/new/choose">Let us know on GitHub</a>. You'll need a free GitHub account to post there.</p>
+<p class="gos"><a class="go" href="/solitaire">Play solitaire</a><a class="go" href="/freecell">Play FreeCell</a></p></div></div>
+<CardSymbols />
+</Base>
+<style>
+.top{padding-block:24px 44px}
+h1{font-size:clamp(38px,6vw,60px);max-width:16ch}
+.top p{margin-top:16px;font-size:19px;max-width:52ch}
+.felt{background:var(--felt);border-top:10px solid var(--dark);padding-block:clamp(32px,5vw,56px)}
+.hand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;list-style:none;margin-block:0}
+.hand li{background:var(--card);color:var(--ink);border-radius:14px;padding:20px 20px 26px;box-shadow:0 5px 0 #0a3f2a}
+.hand svg{display:block;width:40px;height:40px;margin-bottom:22px}
+.red{--suit:#c4202f}
+.hand svg{color:var(--suit,#1b1b22)}
+.hand h2{font-size:27px}
+.hand p{margin-top:8px;font-size:16px}
+.page{background:var(--card);color:var(--ink);padding-block:clamp(40px,6vw,72px)}
+.page>.in:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(32px,6vw,88px)}
+.page h2{font-size:32px}
+.page p{margin-top:12px;font-size:18px}
+.end{margin-top:clamp(36px,5vw,56px)}
+.end::before{content:"";display:block;border-top:1px solid #dfd6c3;margin-bottom:clamp(32px,5vw,52px)}
+.page .gos{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.go{display:inline-flex;align-items:center;min-height:52px;padding:8px 26px;border-radius:10px;background:var(--felt);color:#fff;font-weight:700;text-decoration:none}
+.page :focus-visible{outline-color:#a81f30}
+@media(max-width:900px){.hand{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+@media(max-width:720px){.page>.in:first-child{grid-template-columns:minmax(0,1fr)}.hand li{padding:16px 16px 20px}.hand svg{width:32px;height:32px;margin-bottom:14px}.hand h2{font-size:23px}}
+</style>

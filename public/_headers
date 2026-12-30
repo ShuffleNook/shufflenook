@@ -1,0 +1,13 @@
+# Sent with every page and file
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+# Previews such as beta.shufflenook.com are open to everyone but stay out of search results.
+# This matches subdomains only, never shufflenook.com itself.
+https://:preview.shufflenook.com/*
+  X-Robots-Tag: noindex
