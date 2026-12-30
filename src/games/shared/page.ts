@@ -159,7 +159,13 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     finishing = false;
     save();
     const finished = game;
-    setTimeout(() => { if (game === finished && !menu.open) openNew(); }, table.celebrate(game));
+    const showResult = () => {
+      if (game !== finished) return;
+      // Wait for the menu if it's open, so the result is never missed
+      if (menu.open) menu.addEventListener('close', showResult, { once: true });
+      else openNew();
+    };
+    setTimeout(showResult, table.celebrate(game));
   }
 
   function start(next: G) {

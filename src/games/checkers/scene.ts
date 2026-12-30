@@ -9,7 +9,7 @@ import { grain, texture } from '../board3d/wood.ts';
 import { boardAfter, columnOf, jumped, rowOf, squareAt, type Board, type Move, type Piece } from './engine.ts';
 
 /** What to point out on the board */
-export interface Marks { last: number[]; ringed: number[]; targets: number[]; through: number[]; hint: number[]; picked: number | null }
+export interface Marks { last: number[]; ringed: number[]; targets: number[]; through: number[]; hint: number[]; path: number[]; picked: number | null }
 
 const THICK = 0.19, EDGE = 4.4;
 const xOf = (s: number) => columnOf(s) - 3.5, zOf = (s: number) => rowOf(s) - 3.5;
@@ -38,7 +38,7 @@ export class CheckersScene {
   private white = new MeshStandardMaterial({ color: '#eadbb8', roughness: 0.34 });
   private gold = new MeshStandardMaterial({ color: '#ffc02e', roughness: 0.3, metalness: 0.35 });
   private flat = {
-    square: new PlaneGeometry(1, 1), dot: new CircleGeometry(0.2, 32), small: new CircleGeometry(0.1, 24), ring: new RingGeometry(0.43, 0.49, 48),
+    square: new PlaneGeometry(1, 1), dot: new CircleGeometry(0.2, 32), small: new CircleGeometry(0.15, 24), ring: new RingGeometry(0.43, 0.49, 48),
   };
   private inks = new Map<string, MeshBasicMaterial>();
 
@@ -154,7 +154,7 @@ export class CheckersScene {
     return this.inks.get(key)!;
   }
 
-  mark({ last, ringed, targets, through, hint, picked }: Marks) {
+  mark({ last, ringed, targets, through, hint, path, picked }: Marks) {
     this.marks.clear();
     const add = (squares: number[], shape: keyof typeof this.flat, color: string, opacity: number, y: number) => squares.forEach((s) => {
       const mesh = new Mesh(this.flat[shape], this.ink(color, opacity));
@@ -166,7 +166,7 @@ export class CheckersScene {
     add(last, 'square', '#ffd76a', 0.28, 0.01);
     add(hint, 'square', '#58c4ff', 0.6, 0.012);
     add(ringed, 'ring', '#ffd76a', 1, 0.014);
-    add(picked === null ? [] : [picked], 'square', '#7dffb0', 0.55, 0.016);
+    add(picked === null ? [] : [picked, ...path], 'square', '#7dffb0', 0.55, 0.016);
     add(targets, 'dot', '#7dffb0', 0.95, 0.018);
     add(through, 'small', '#7dffb0', 0.8, 0.018);
     this.stage.draw();

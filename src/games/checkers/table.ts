@@ -4,6 +4,7 @@ import type { Controls, Surface } from '../shared/page.ts';
 import { setting } from '../shared/storage.ts';
 import { columnOf, isJump, legalMoves, result, rowOf, squareAt, type Board, type Move, type Piece } from './engine.ts';
 import type { Game } from './game.ts';
+import { movesAlong, step } from './path.ts';
 import type { CheckersScene, Marks } from './scene.ts';
 
 const CROWN = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25h18l2.500-15-7 6L16 6l-4.500 10-7-6z" fill="#efb52c" stroke="#7a4d05" stroke-width="1.500"/></svg>';
@@ -18,8 +19,9 @@ export class CheckersTable implements Surface<Game, Move> {
   private loading = false;
   private log: Move[] = [];
   private picked: number | null = null;
-  /** Squares tapped on the way, when there's more than one way to jump */
-  private via: number[] = [];
+  /** The squares tapped so far, starting with the piece's own, when there's more than one way to jump */
+  private path: number[] = [];
+  private status = document.createElement('div');
   private hinted: number[] = [];
   private hintTimer = 0;
   private cursor = 21;
@@ -37,6 +39,10 @@ export class CheckersTable implements Surface<Game, Move> {
       this.squares.push(el);
       board.append(el);
     }
+    // Screen readers hear about each move instead
+    this.status.className = 'turn';
+    this.status.setAttribute('aria-hidden', 'true');
+    board.append(this.status);
     board.addEventListener('pointerdown', this.onDown);
     board.addEventListener('pointermove', this.onMove);
     board.addEventListener('pointerup', this.onUp);
@@ -75,7 +81,7 @@ export class CheckersTable implements Surface<Game, Move> {
     const { scene } = this, before = this.log;
     this.drag = null;
     this.picked = null;
-    this.via = [];
+    this.path = [];
     this.hinted = [];
     const isNext = log.length === before.length + 1 && before.every((m, i) => m === log[i]);
     if (animate && isNext && scene) void scene.move(this.boardBefore, log[log.length - 1]);
@@ -84,6 +90,9 @@ export class CheckersTable implements Surface<Game, Move> {
       const move = log[log.length - 1], taken = isJump(move) ? move.length - 1 : 0;
       this.controls.say(`White moves from ${placeOf(move[0])} to ${placeOf(move[move.length - 1])}${taken ? ` and takes ${taken}` : ''}.`);
     }
+    const how = result(pos);
+    this.status.textContent = how ? { red: 'You won!', white: 'White wins', draw: "It's a draw" }[how] : pos.turn === 1 ? 'Your turn' : 'White is thinking…';
+    this.status.classList.toggle('white', how ? how === 'white' : pos.turn === -1);
     this.log = log;
     this.boardBefore = pos.board;
     this.squares.forEach((el, s) => {
@@ -118,11 +127,11 @@ export class CheckersTable implements Surface<Game, Move> {
   }
   /** Moves for the piece picked up that go through every square tapped so far */
   private open() {
-    return this.moves().filter((m) => m[0] === this.picked && this.via.every((s, i) => m.indexOf(s, 1) > (i ? m.indexOf(this.via[i - 1], 1) : 0)));
+    return this.picked === null ? [] : movesAlong(this.moves(), this.path);
   }
 
   private mark() {
-    const { pos, log } = this.controls.game(), moves = this.moves(), open = this.picked === null ? [] : this.open();
+    const { pos, log } = this.controls.game(), moves = this.moves(), open = this.open();
     const ends = open.map((m) => m[m.length - 1]);
     const last = log[log.length - 1];
     const marks: Marks = {
@@ -130,13 +139,14 @@ export class CheckersTable implements Surface<Game, Move> {
       ringed: this.picked === null && moves.length && isJump(moves[0]) ? [...new Set(moves.map((m) => m[0]))] : [],
       targets: [...new Set(ends)],
       // Only worth showing when there's a choice of path
-      through: open.length > 1 ? [...new Set(open.flatMap((m) => m.slice(1, -1)))].filter((s) => !ends.includes(s)) : [],
+      through: open.length > 1 ? [...new Set(open.map((m) => m[this.path.length]))].filter((s) => !ends.includes(s)) : [],
+      path: this.path.slice(1),
       hint: this.hinted, picked: this.picked,
     };
     this.solid?.mark(marks);
     this.squares.forEach((el, s) => {
       const state = [marks.last.includes(s) && 'last', marks.ringed.includes(s) && 'ringed', marks.targets.includes(s) && 'target',
-        marks.through.includes(s) && 'through', marks.hint.includes(s) && 'hint', marks.picked === s && 'picked'].filter(Boolean);
+        marks.through.includes(s) && 'through', marks.hint.includes(s) && 'hint', (marks.picked === s || marks.path.includes(s)) && 'picked'].filter(Boolean);
       el.className = state.join(' ');
       el.setAttribute('aria-label', `${marks.targets.includes(s) ? 'Move to ' : ''}${placeOf(s)}, ${nameOf(pos.board[s])}${marks.ringed.includes(s) ? ', has to jump' : ''}`);
       el.setAttribute('aria-pressed', String(marks.picked === s));
@@ -146,7 +156,7 @@ export class CheckersTable implements Surface<Game, Move> {
 
   private pick(square: number | null) {
     this.picked = square;
-    this.via = [];
+    this.path = square === null ? [] : [square];
     this.hinted = [];
     this.mark();
   }
@@ -169,14 +179,15 @@ export class CheckersTable implements Surface<Game, Move> {
 
   /** Moves the piece picked up to a square, or part of the way. False if it can't go there. */
   private go(square: number) {
-    const open = this.open(), ending = open.filter((m) => m[m.length - 1] === square);
-    if (ending.length) {
-      this.controls.act(ending[0]);
-      return true;
+    const next = step(this.moves(), this.path, square);
+    if (!next) return false;
+    if (next === 'which way') this.controls.say('There are two or more ways to get there. Tap the next square of the jump.', true);
+    else if ('move' in next) this.controls.act(next.move);
+    else {
+      this.path = next.path;
+      this.mark();
+      this.controls.say(`Going through ${placeOf(square)}.`);
     }
-    if (!open.some((m) => m.includes(square, 1))) return false;
-    this.via.push(square);
-    this.mark();
     return true;
   }
 
@@ -221,8 +232,8 @@ export class CheckersTable implements Surface<Game, Move> {
       return this.tap(drag.square);
     }
     const to = this.solid ? this.solid.under(drag.square) : this.find(ev.clientX, ev.clientY).square;
-    const mine = this.open().find((m) => m[m.length - 1] === to);
-    if (mine) { this.drag = null; this.controls.act(mine); } else this.drop();
+    this.drop();
+    if (to !== drag.square) this.go(to);
   };
 
   /** Puts a dragged piece back where it was */

@@ -39,7 +39,7 @@ The game is a draw if the same position comes up three times, or if each side ma
 
 ## Playing on ShuffleNook
 
-Tap a piece, then tap where it should go, or drag it there. If a jump can go more than one way, tap the squares in between to choose a path.
+Tap a piece, then tap where it should go, or drag it there. If there's more than one way to jump to the same square, tap each square along the way to choose your path.
 
 There are three levels. **Easy** only looks a couple of moves ahead and makes mistakes. **Medium** sees further. **Hard** looks as far as it can in about a second. **Hint** shows you the move Hard would make, and **Undo** takes back your move and the computer's answer.
 

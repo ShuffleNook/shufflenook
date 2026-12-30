@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boardAfter, columnOf, count, isJump, legalMoves, movesFor, play, replay, result, rowOf, squareAt, start, type Board, type Move, type Piece, type Position, type Side } from '../src/games/checkers/engine.ts';
 import { fromSave, makeMove, newGame, toSave, undo, type Game } from '../src/games/checkers/game.ts';
+import { step } from '../src/games/checkers/path.ts';
 import { choose, SKILLS, type Skill } from '../src/games/checkers/player.ts';
 
 const store = (x: unknown) => JSON.parse(JSON.stringify(x));
@@ -137,4 +138,44 @@ test('a damaged save is refused', () => {
   for (const b of [null, 5, [], {}, { ...good, v: 2 }, { ...good, level: 4 }, { ...good, log: 'x' }, { ...good, log: [[0, 99]] }, { ...good, log: [[20]] },
     { ...good, log: good.log.slice(1) }, { ...good, seconds: -1 }, { ...good, moves: 1.5 }]) assert.equal(fromSave(b), null, JSON.stringify(b)?.slice(0, 60));
   assert.ok(isJump([at(6, 3), at(4, 5)]) && !isJump([at(6, 3), at(5, 4)]));
+});
+
+/** What gets played when the player taps these squares in turn */
+function tapped(moves: Move[], squares: number[]): Move | null {
+  let path = [squares[0]];
+  for (const s of squares.slice(1)) {
+    const next = step(moves, path, s);
+    if (next === null || next === 'which way') return null;
+    if ('move' in next) return next.move;
+    path = next.path;
+  }
+  return null;
+}
+
+test('a jump goes the way the player taps, even when others end on the same square', () => {
+  const board: Board = Array(32).fill(0);
+  board[16] = 2;
+  for (const s of [5, 6, 7, 13, 14, 15, 22]) board[s] = -1;
+  const moves = movesFor(board, 1), short = [16, 9, 18, 25], long = [16, 9, 2, 11, 18, 25];
+  assert.ok([short, long].every((m) => moves.some((x) => String(x) === String(m))));
+  assert.deepEqual(tapped(moves, short), short);
+  assert.deepEqual(tapped(moves, long), long);
+  assert.equal(step(moves, [16], 25), 'which way', 'one tap on the end is not enough');
+  assert.equal(step(moves, [16], 30), null);
+});
+
+test('tapping every square of any move plays exactly that move', () => {
+  const next = steady(9);
+  let shared = 0;
+  for (let n = 0; n < 4000; n++) {
+    // White pieces only on rows that the king jumps over, which gives plenty of branching jumps
+    const from = Math.floor(next() * 32);
+    const board = Array.from({ length: 32 }, (_, i): Piece => ((rowOf(i) + rowOf(from)) % 2 && next() < 0.6 ? -1 : 0));
+    board[from] = 2;
+    const moves = movesFor(board, 1);
+    if (new Set(moves.map((m) => m[m.length - 1])).size < moves.length) shared++;
+    for (const move of moves) assert.deepEqual(tapped(moves, move), move);
+    if (moves.length === 1) assert.deepEqual(tapped(moves, [from, moves[0][moves[0].length - 1]]), moves[0], 'one tap is enough');
+  }
+  assert.ok(shared > 50, `only ${shared} boards had moves that end on the same square`);
 });
