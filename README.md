@@ -28,7 +28,7 @@ Each push to the main branch then updates the site. If a test or type check fail
 ## Branches
 
 - **`main`** is the live site. A push deploys it.
-- **`develop`** is for work in progress. Cloudflare gives each push its own preview address, so changes can be tried on a real phone first.
+- **`beta`** is for work in progress. Cloudflare gives it a preview address that starts with the branch name, so changes can be tried on a real phone first.
 
 Previews need **Builds for non-production branches** turned on in the Worker's build settings, with `npx wrangler versions upload` as the non-production deploy command.
 
