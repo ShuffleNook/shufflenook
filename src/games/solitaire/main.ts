@@ -31,7 +31,7 @@ runPage<Game, rules.Move>({
   finishingMove: (g) => rules.finishingMove(g.pos),
   piles: (g) => g.pos.piles,
   score: (g) => g.pos.score,
-  keys: { d: 'turn' },
+  keys: { d: rules.STOCK },
   pileMove: (from, index, to) => [from, index, to],
   hash: (g) => dealHash(g.number!, g.pos.draw),
   parseHash(hash) {
@@ -68,7 +68,8 @@ runPage<Game, rules.Move>({
     rows: [[0, 1, 2, 3, 4, 5], rules.COLUMNS],
     across: 7,
     place: (i) => (i < 2 ? [i, 0] : i < 6 ? [i + 1, 0] : [i - 6, 1]),
-    fan: (i) => (i === rules.WASTE && game().pos.draw === 3 ? 3 : 1),
+    // Draw three shows the last three cards side by side
+    shift: (i, k, count) => (i === rules.WASTE && game().pos.draw === 3 ? 0.4 * Math.max(0, k - Math.max(0, count - 3)) : 0),
     canLift: (i, k) => rules.canLift(game().pos, i, k),
     targets: (i, k) => rules.targets(game().pos, i, k),
     zones: (i) => (rules.isFoundation(i) ? rules.FOUNDATIONS : [i]),
