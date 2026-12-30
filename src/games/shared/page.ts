@@ -116,7 +116,8 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
 
   const over = () => (spec.isOver ?? spec.isWon)(game);
   let replying: AbortController | null = null;
-  const save = () => write(spec.saveKey, spec.toSave(game));
+  // Nothing is saved until the player has picked a game, so a saved game is always one they started
+  const save = () => { if (!asking) write(spec.saveKey, spec.toSave(game)); };
   const statsKey = () => (typeof spec.statsKey === 'string' ? spec.statsKey : spec.statsKey(game));
   const stats = () => parseStats(read(statsKey()));
 
@@ -330,7 +331,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   const saved = spec.load();
   const link = takeLink();
   const playable = saved && !(spec.isOver ?? spec.isWon)(saved) ? saved : null;
-  asking = !!spec.askFirst && !playable?.moves;
+  asking = !!spec.askFirst && !playable;
   if (playable && (playable.moves > 0 || !link)) {
     show(playable, false);
     // Don't throw away a game in progress because someone followed a link
