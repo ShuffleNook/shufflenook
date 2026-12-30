@@ -3,7 +3,7 @@
 import type { Controls, Surface } from '../shared/page.ts';
 import { setting } from '../shared/storage.ts';
 import { columnOf, isJump, legalMoves, opposite, result, rowOf, squareAt, type Board, type Move, type Piece, type Side } from './engine.ts';
-import type { Game } from './game.ts';
+import { isHere, type Game } from './game.ts';
 import { movesAlong, step } from './path.ts';
 import type { CheckersScene, Marks } from './scene.ts';
 
@@ -19,8 +19,14 @@ export class CheckersTable implements Surface<Game, Move> {
   private loading = false;
   private log: Move[] = [];
   private boardBefore: Board = [];
-  /** The player's color. Playing white turns the board around, so the player's pieces are always nearest. */
+  /** The side whose pieces are nearest. The board turns around for white. */
   private side: Side = 1;
+  /** With a friend, turn the board to face whoever plays next */
+  private turning = true;
+  /** The board is about to turn or turning, so nobody can move */
+  private busy = false;
+  /** Goes up with each draw, which stops any turn still waiting */
+  private drawn = 0;
   private spot = (s: number) => (this.side === 1 ? s : opposite(s));
   private placeOf = (s: number) => `row ${rowOf(this.spot(s)) + 1}, column ${columnOf(this.spot(s)) + 1}`;
   private picked: number | null = null;
@@ -55,8 +61,13 @@ export class CheckersTable implements Surface<Game, Move> {
     board.addEventListener('keydown', this.onKey);
     // Screen readers send a click with no pointer behind it
     board.addEventListener('click', (ev) => { if (ev.detail === 0) this.tap(this.squares.indexOf((ev.target as Element).closest('button')!)); });
-    new ResizeObserver(() => { this.scene?.stage.resize(); this.line(); }).observe(board);
+    new ResizeObserver(() => { this.solid?.stage.resize(); this.line(); }).observe(board);
     setting(document.getElementById('view') as HTMLSelectElement, 'board', (value) => { this.view = value; void this.useView(); });
+    setting(document.getElementById('turning') as HTMLSelectElement, 'checkersTurn', (value) => {
+      this.turning = value === 'turn';
+      const game = controls.game();
+      if (game) this.draw(game, false);
+    });
   }
 
   /** Starts, changes or stops the 3D board. The plain one takes over if 3D won't run. */
@@ -68,8 +79,6 @@ export class CheckersTable implements Surface<Game, Move> {
         const { CheckersScene } = await import('./scene.ts');
         this.scene = new CheckersScene(this.board);
         this.scene.stage.onCamera = () => this.line();
-        this.scene.flipped = this.side === -1;
-        this.scene.set(this.controls.game().pos.board);
       } catch {
         this.scene = null; // too old, or 3D is turned off
       }
@@ -77,35 +86,42 @@ export class CheckersTable implements Surface<Game, Move> {
     }
     if (this.loading) return;
     this.board.classList.toggle('plain', this.view === 'plain' || !this.scene);
-    if (this.view !== 'plain') this.scene?.look(this.view === 'above' ? 'above' : 'angle');
+    const { solid } = this, game = this.controls.game();
+    if (solid) {
+      // It's left alone while the plain board is showing, so catch it up
+      solid.stage.resize();
+      solid.face(this.side === -1);
+      if (game) solid.set(game.pos.board);
+      solid.look(this.view === 'above' ? 'above' : 'angle');
+    }
     this.line();
-    if (this.controls.game()) this.mark();
+    if (game) this.mark();
   }
+  /** The 3D board, if it's the one showing. The hidden one does no work, to go easy on older phones. */
   private get solid() { return this.board.classList.contains('plain') ? null : this.scene; }
 
-  draw({ pos, log, side }: Game, animate: boolean) {
-    const { scene } = this, before = this.log;
-    const turned = side !== this.side;
-    if (turned) {
-      this.side = side;
-      this.cursor = opposite(this.cursor);
-      if (scene) scene.flipped = side === -1;
-      this.line();
-    }
+  draw(game: Game, animate: boolean) {
+    const { pos, log, side, opponent } = game, before = this.log, over = !!result(pos);
+    const drawn = ++this.drawn, friend = opponent === 'friend';
+    this.busy = false;
     this.drag = null;
     this.picked = null;
     this.path = [];
     this.hinted = [];
-    const isNext = !turned && log.length === before.length + 1 && before.every((m, i) => m === log[i]);
-    if (animate && isNext && scene) void scene.move(this.boardBefore, log[log.length - 1]);
-    else scene?.set(pos.board);
-    if (isNext && pos.turn === side) {
+    const isNext = log.length === before.length + 1 && before.every((m, i) => m === log[i]);
+    const facing: Side = !friend ? side : this.turning && !over ? pos.turn : log.length ? this.side : 1;
+    // A friend's turn starts after the move has been shown, so the board turns then
+    const later = friend && animate && isNext && facing !== this.side;
+    if (!later) this.face(facing);
+    const shown = animate && isNext && this.solid ? this.solid.move(this.boardBefore, log[log.length - 1]) : this.solid?.set(pos.board);
+    if (later) void this.turn(facing, drawn, shown);
+    if (isNext && (friend || pos.turn === side)) {
       const move = log[log.length - 1], taken = isJump(move) ? move.length - 1 : 0;
-      this.controls.say(`${COLORS[-side as Side]} moves from ${this.placeOf(move[0])} to ${this.placeOf(move[move.length - 1])}${taken ? ` and takes ${taken}` : ''}.`);
+      this.controls.say(`${COLORS[-pos.turn as Side]} moves from ${this.placeOf(move[0])} to ${this.placeOf(move[move.length - 1])}${taken ? ` and takes ${taken}` : ''}.`);
     }
     const how = result(pos), turn: Side = how === 'red' ? 1 : how === 'white' ? -1 : pos.turn;
-    this.status.textContent = how === 'draw' ? "It's a draw" : how ? (turn === side ? 'You won!' : `${COLORS[turn]} wins`)
-      : turn === side ? 'Your turn' : `${COLORS[turn]} is thinking…`;
+    this.status.textContent = how === 'draw' ? "It's a draw" : how ? (!friend && turn === side ? 'You won!' : `${COLORS[turn]} wins`)
+      : friend ? `${COLORS[turn]}'s turn` : turn === side ? 'Your turn' : `${COLORS[turn]} is thinking…`;
     this.status.classList.toggle('white', turn === -1);
     this.log = log;
     this.boardBefore = pos.board;
@@ -114,6 +130,30 @@ export class CheckersTable implements Surface<Game, Move> {
       el.innerHTML = piece ? `<i class="${piece > 0 ? 'red' : 'white'}">${Math.abs(piece) === 2 ? CROWN : ''}</i>` : '';
     });
     this.mark();
+  }
+
+  /** Puts a side's pieces nearest */
+  private face(side: Side) {
+    if (side === this.side) return;
+    this.side = side;
+    this.cursor = opposite(this.cursor); // stays in the same place on the screen
+    this.solid?.face(side === -1);
+    this.line();
+  }
+
+  /** Turns the board to face the next player, once the last move has been shown */
+  private async turn(side: Side, drawn: number, shown: Promise<void> | void) {
+    this.busy = true;
+    await shown;
+    await new Promise((done) => setTimeout(done, 350));
+    if (this.drawn === drawn) await this.solid?.spin();
+    if (this.drawn !== drawn) return; // undo, or a new game
+    const focused = this.board.contains(document.activeElement);
+    this.busy = false;
+    this.face(side);
+    this.solid?.set(this.boardBefore);
+    this.mark();
+    this.focus(this.cursor, focused);
   }
 
   hint(move: Move) {
@@ -125,18 +165,18 @@ export class CheckersTable implements Surface<Game, Move> {
     return `Try ${this.placeOf(move[0])} to ${this.placeOf(move[move.length - 1])}.`;
   }
 
-  celebrate({ pos, log, side }: Game) {
+  celebrate({ pos, log, side, opponent }: Game) {
     const last = log[log.length - 1], wait = 350 * (last.length - 1);
     const how = result(pos), winner = how === 'red' ? 1 : -1;
-    if (how !== 'draw') setTimeout(() => this.scene?.celebrate(winner), wait);
-    return wait + (how !== 'draw' && winner === side ? 2300 : 1500);
+    if (how !== 'draw') setTimeout(() => this.solid?.celebrate(winner), wait);
+    return wait + (how !== 'draw' && (winner === side || opponent === 'friend') ? 2300 : 1500);
   }
 
   // ---- What can move ----
 
   private moves() {
-    const { pos } = this.controls.game();
-    return pos.turn === this.side && !result(pos) ? legalMoves(pos) : [];
+    const game = this.controls.game(), { pos } = game;
+    return !this.busy && isHere(game) && !result(pos) ? legalMoves(pos) : [];
   }
   /** Moves for the piece picked up that go through every square tapped so far */
   private open() {
@@ -144,11 +184,11 @@ export class CheckersTable implements Surface<Game, Move> {
   }
 
   private mark() {
-    const { pos, log } = this.controls.game(), moves = this.moves(), open = this.open();
+    const game = this.controls.game(), { pos, log } = game, moves = this.moves(), open = this.open();
     const ends = open.map((m) => m[m.length - 1]);
     const last = log[log.length - 1];
     const marks: Marks = {
-      last: last && pos.turn === this.side ? [last[0], last[last.length - 1]] : [],
+      last: last && isHere(game) ? [last[0], last[last.length - 1]] : [],
       ringed: this.picked === null && moves.length && isJump(moves[0]) ? [...new Set(moves.map((m) => m[0]))] : [],
       targets: [...new Set(ends)],
       // Only worth showing when there's a choice of path
@@ -180,7 +220,7 @@ export class CheckersTable implements Surface<Game, Move> {
     this.focus(square, this.board.contains(document.activeElement));
     if (!moves.length) return;
     if (this.picked !== null && this.go(square)) return;
-    if (pos.board[square] * this.side <= 0) return this.pick(null);
+    if (pos.board[square] * pos.turn <= 0) return this.pick(null);
     if (square === this.picked) return this.pick(null);
     if (!moves.some((m) => m[0] === square)) {
       this.pick(null);
@@ -254,7 +294,7 @@ export class CheckersTable implements Surface<Game, Move> {
     const { drag } = this;
     this.drag = null;
     if (!drag?.moved) return;
-    this.scene?.putBack(drag.square);
+    this.solid?.putBack(drag.square);
     (this.squares[drag.square].firstElementChild as HTMLElement | null)?.style.removeProperty('translate');
   }
 

@@ -41,8 +41,10 @@ The game is a draw if the same position comes up three times, or if each side ma
 
 Pick red or white under **New**. Your pieces always start at the bottom, so the board turns around when you play white. Tap a piece, then tap where it should go, or drag it there. If there's more than one way to jump to the same square, tap each square along the way to choose your path.
 
-There are three levels. **Easy** only looks a couple of moves ahead and makes mistakes. **Medium** sees further. **Hard** looks as far as it can in about a second. Your wins, losses and draws are counted for each one. A game you leave unfinished doesn't count as a loss.
+**Two players** lets you share one device and take turns. The board turns around after each move, so whoever plays next has their pieces nearest. If the phone is lying between you, you can keep the board still in the menu. Hints are turned off, to keep it fair.
 
-**Hint** shows you the move Hard would make, and **Undo** takes back your move and the computer's answer.
+Against the computer, there are three levels. **Easy** only looks a couple of moves ahead and makes mistakes. **Medium** sees further. **Hard** looks as far as it can in about a second. Your wins, losses and draws are counted for each level, but not with two players. A game you leave unfinished doesn't count as a loss.
+
+**Hint** shows you the move Hard would make, and **Undo** takes back your move and the computer's answer, or just the last move with two players.
 
 In the menu, you can see the board at an angle, from above, or as a plain board without 3D, which is a good choice for older phones.

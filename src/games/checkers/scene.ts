@@ -28,6 +28,9 @@ export class CheckersScene {
   private pieces: (Group | null)[] = Array(32).fill(null);
   private shown: Board = Array(32).fill(0);
   private marks = new Group();
+  /** Everything that turns: the board itself, the pieces and the marks */
+  private world = new Group();
+  private wood = new Group();
   /** Goes up whenever the board is set, which stops any move still being shown */
   private turn = 0;
 
@@ -41,8 +44,8 @@ export class CheckersScene {
   };
   private inks = new Map<string, MeshBasicMaterial>();
 
-  /** Turns the board around, for playing white. Turning it 180 degrees swaps each square with the one opposite. */
-  flipped = false;
+  /** The board is turned around, with white nearest. That swaps each square with the one opposite. */
+  private flipped = false;
   private spot = (s: number) => (this.flipped ? opposite(s) : s);
   private xOf = (s: number) => columnOf(this.spot(s)) - 3.5;
   private zOf = (s: number) => rowOf(this.spot(s)) - 3.5;
@@ -73,7 +76,26 @@ export class CheckersScene {
     play.rotation.x = -Math.PI / 2;
     play.position.y = 0.004;
     play.receiveShadow = true;
-    scene.add(frame, play, this.marks);
+    this.wood.add(frame, play);
+    this.world.add(this.wood, this.marks);
+    scene.add(this.world);
+  }
+
+  /** Puts red or white nearest at once. Call set after it. */
+  face(flipped: boolean) {
+    this.flipped = flipped;
+    this.wood.rotation.y = flipped ? Math.PI : 0;
+  }
+
+  /** Swings the board halfway around. Call face and set after it. */
+  async spin() {
+    const turn = ++this.turn;
+    await this.stage.animate(750, (t) => {
+      if (this.turn !== turn) return;
+      this.world.rotation.y = Math.PI * t;
+      this.world.scale.setScalar(1 - 0.27 * Math.sin(Math.PI * t)); // so its corners stay in view
+      for (const piece of this.pieces) if (piece) piece.rotation.y = -Math.PI * t; // keeps crowns upright
+    });
   }
 
   // ---- Pieces ----
@@ -98,14 +120,17 @@ export class CheckersScene {
   /** Puts the pieces where they belong at once */
   set(board: Board) {
     this.turn++;
+    this.world.rotation.y = 0;
+    this.world.scale.setScalar(1);
     for (let s = 0; s < 32; s++) {
       if (board[s] !== this.shown[s] || !this.pieces[s] !== !board[s]) {
         this.pieces[s]?.removeFromParent();
         this.pieces[s] = board[s] ? this.make(board[s]) : null;
-        if (this.pieces[s]) this.stage.scene.add(this.pieces[s]!);
+        if (this.pieces[s]) this.world.add(this.pieces[s]!);
       }
       this.pieces[s]?.position.set(this.xOf(s), 0, this.zOf(s));
       this.pieces[s]?.scale.setScalar(1);
+      this.pieces[s]?.rotation.set(0, 0, 0);
     }
     this.shown = board.slice();
     this.stage.draw();
