@@ -1,4 +1,4 @@
-/* Table, cards, toolbar and dialogs for every card game */
+/* Table, cards, toolbar and dialogs for every game */
 :root{--felt:#12603f;--deep:#0a3f2a;--rail:#4b1d18;--rail2:#33110e;--brass:#efc765;--ink:#fff8ea;--red:#c4202f;--black:#1b1b22}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -40,6 +40,7 @@ main{flex:1;position:relative;background:radial-gradient(ellipse at 50% 20%,#1b7
 text{font-family:"Zilla Slab",Georgia,serif;font-weight:700;fill:currentColor}
 #say{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:900;background:#fffdf6;color:#1b1b22;padding:10px 16px;border-radius:8px;box-shadow:0 4px 14px #0007;width:max-content;max-width:90%;text-align:center;pointer-events:none}
 #finish{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:800;background:var(--brass);color:#2b1206;padding:0 24px;height:48px;border-radius:8px;box-shadow:0 4px 14px #0007}
+#finish:not([hidden])~#say{bottom:80px}
 footer{display:flex;justify-content:center;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(var(--rail),var(--rail2));border-top:3px solid #6e3228}
 footer button{flex:1;max-width:180px;height:46px;border-radius:8px;background:#ffffff17}
 footer button:active{background:#ffffff30}

@@ -1,6 +1,6 @@
 // The Spider page
 import { randomDealNumber } from '../shared/cards.ts';
-import { runPage } from '../shared/page.ts';
+import { runCardGame } from '../shared/card-game.ts';
 import { clock } from '../shared/stats.ts';
 import { read } from '../shared/storage.ts';
 import * as rules from './engine.ts';
@@ -11,7 +11,7 @@ import { SAVE_KEY, STATS_KEYS } from './keys.ts';
 const SUITS = { 1: 'one suit', 2: 'two suits', 4: 'four suits' };
 const dealsLeft = (g: Game) => g.pos.piles[rules.STOCK].length / 10;
 
-runPage<Game, rules.Move>({
+runCardGame<Game, rules.Move>({
   saveKey: SAVE_KEY,
   statsKey: (g) => STATS_KEYS[g.pos.suits],
   load: () => fromSave(read(SAVE_KEY)),

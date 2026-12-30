@@ -1,13 +1,10 @@
-// Runs a card game's page: toolbar, dialogs, timer, stats, saving, links and hints.
-// Each game describes itself with a GameSpec. See solitaire/main.ts, freecell/main.ts and spider/main.ts.
+// Runs a game's page: toolbar, dialogs, timer, stats, saving, links and hints.
+// Each game describes itself with a GameSpec, and draws itself on a Surface. Card games share one, in card-game.ts.
 import { isDealNumber, MAX_DEAL } from './cards.ts';
 import { HintRequest } from './hint-request.ts';
 import { setUpInstall } from './install.ts';
 import { clock, parseStats, winRate, withBest } from './stats.ts';
 import { LAST_GAME_KEY, read, write } from './storage.ts';
-import { CardTable, type Piles, type TableOptions } from './table.ts';
-
-const SETTINGS_KEY = 'shufflenook-settings';
 
 export interface GameState {
   /** null only for old games saved before deals had numbers */
@@ -22,9 +19,30 @@ export interface GameState {
 
 /** variant is a choice made when dealing, such as how many cards solitaire draws */
 export interface DealLink { number: number; variant?: number }
-export interface Hint { spot?: [pile: number, index: number, to?: number]; message?: string }
+/** What to point at, and something to say */
+export interface Hint<S = [pile: number, index: number, to?: number]> { spot?: S; message?: string }
 
-export interface GameSpec<G extends GameState, M> {
+/** The part of the page where the game is drawn and played. S is what a hint points at. */
+export interface Surface<G, S> {
+  /** Ignores all input, for example while the game finishes itself */
+  locked: boolean;
+  draw(game: G, animate: boolean): void;
+  /** Points something out, and describes it for screen readers if it needs words */
+  hint(spot: S): string | null;
+  /** Plays a win animation and returns how long it takes in ms */
+  celebrate(game: G): number;
+  /** Handles a key that nothing else has used */
+  key?(key: string): void;
+}
+export interface Controls<G, M> {
+  game(): G;
+  act(move: M): void;
+  /** Visible messages show on the table. The rest are only for screen readers. */
+  say(message: string, visible?: boolean): void;
+}
+
+export interface GameSpec<G extends GameState, M, S> {
+  surface(board: HTMLElement, controls: Controls<G, M>): Surface<G, S>;
   saveKey: string;
   /** Games that vary a lot in difficulty can keep separate stats */
   statsKey: string | ((game: G) => string);
@@ -41,15 +59,8 @@ export interface GameSpec<G extends GameState, M> {
   canFinish(game: G): boolean;
   finishingMove(game: G): M | null;
   /** A slow search should stop when the signal says the board has changed, and give null */
-  hint(game: G, signal: AbortSignal): Hint | Promise<Hint | null>;
-  piles(game: G): Piles;
-  table(game: () => G): Omit<TableOptions, 'tap' | 'move' | 'say'>;
-  /** What tapping a card does: a move, 'nowhere' to shake it, or null for nothing */
-  tap(game: G, pile: number, index: number): M | 'nowhere' | null;
-  pileMove(from: number, index: number, to: number): M;
+  hint(game: G, signal: AbortSignal): Hint<S> | Promise<Hint<S> | null>;
   score?(game: G): number;
-  /** Keys that tap a pile, such as D for the stock */
-  keys?: Record<string, number>;
   /** Something to tell the player after a move */
   news?(before: G, after: G): string | null;
   hash(game: G): string;
@@ -59,7 +70,7 @@ export interface GameSpec<G extends GameState, M> {
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
+export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
   const newDialog = $<HTMLDialogElement>('new-game'), menu = $<HTMLDialogElement>('menu');
   let game: G;
   let finishing = false;
@@ -77,26 +88,19 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     sayTimer = window.setTimeout(() => { el.hidden = true; }, 1800 + message.length * 35);
   }
 
-  const hints = new HintRequest<Hint>((on) => {
+  const hints = new HintRequest<Hint<S>>((on) => {
     clearTimeout(sayTimer);
     $('say').textContent = spec.text.thinking ?? 'Thinking…';
     $('say').hidden = !on;
   });
 
-  const table = new CardTable($('board'), {
-    ...spec.table(() => game),
-    tap: tapPile,
-    move: (from, index, to) => act(spec.pileMove(from, index, to)),
+  const table = spec.surface($('board'), {
+    game: () => game,
+    act,
     say: (message, visible) => (visible ? say(message) : announce(message)),
   });
 
   // ---- Playing ----
-
-  function tapPile(pile: number, index: number) {
-    const move = spec.tap(game, pile, index);
-    if (move === 'nowhere') table.refuse(pile, index);
-    else if (move !== null) act(move);
-  }
 
   const won = () => spec.isWon(game);
   const save = () => write(spec.saveKey, spec.toSave(game));
@@ -106,7 +110,7 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
   function show(next: G, animate = true) {
     hints.cancel(); // whatever it was looking at has changed
     game = next;
-    table.draw(spec.piles(game), animate);
+    table.draw(game, animate);
     if (spec.score) $('score').textContent = String(spec.score(game));
     $('moves').textContent = String(game.moves);
     $('time').textContent = clock(game.seconds);
@@ -139,11 +143,8 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     game = { ...game, wonCounted: true };
     finishing = false;
     save();
-    // The top card of each full pile, then the next one down, and so on
-    const full = spec.piles(game).filter((pile) => pile.length);
-    const order = Array.from({ length: 13 }, (_, n) => full.map((pile) => pile[12 - n][0])).flat();
     const finished = game;
-    setTimeout(() => { if (game === finished && !menu.open) openNew(); }, table.celebrate(order));
+    setTimeout(() => { if (game === finished && !menu.open) openNew(); }, table.celebrate(game));
   }
 
   function start(next: G) {
@@ -162,7 +163,11 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
       const move = spec.finishingMove(game);
       if (move) act(move);
       if (move && !won()) setTimeout(step, 90);
-      else { finishing = false; table.locked = false; }
+      else {
+        finishing = false;
+        table.locked = false;
+        show(game, false);
+      }
     };
     step();
   }
@@ -181,9 +186,8 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     if (message) say(message);
     else $('say').hidden = true; // an older message no longer applies
     if (!spot) return;
-    table.hint(...spot);
-    const [from, index, to] = spot;
-    if (to !== undefined) announce(`Try moving ${table.describe(from, index)} to ${table.describe(to)}.`);
+    const words = table.hint(spot);
+    if (words) announce(words);
   }
 
   // ---- Dialogs ----
@@ -244,15 +248,6 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     }
   };
 
-  const tapSetting = $<HTMLSelectElement>('tap');
-  const savedSettings = read(SETTINGS_KEY) as { tap?: unknown } | null;
-  tapSetting.value = savedSettings?.tap === 'choose' ? 'choose' : 'auto';
-  table.choose = tapSetting.value === 'choose';
-  tapSetting.onchange = () => {
-    table.choose = tapSetting.value === 'choose';
-    write(SETTINGS_KEY, { tap: tapSetting.value });
-  };
-
   $('new').onclick = () => openNew();
   $('undo').onclick = takeBack;
   $('hint').onclick = showHint;
@@ -277,10 +272,7 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     else if (key === 'h') void showHint();
     else if (key === 'n') { ev.preventDefault(); openNew(); }
     else if (key === 'm' || key === '?') openMenu();
-    else if (spec.keys && key in spec.keys && !finishing && !won()) {
-      const pile = spec.keys[key];
-      tapPile(pile, spec.piles(game)[pile].length - 1);
-    }
+    else if (!finishing && !won()) table.key?.(key);
   });
 
   setInterval(() => {

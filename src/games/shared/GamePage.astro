@@ -1,20 +1,21 @@
 ---
-// The page every card game shares. The game's own script goes in the main slot.
+// The page every game shares. The game's own script goes in the main slot. Set cards to false for a game without them.
 import BetaBanner from '../../components/BetaBanner.astro';
 import Head from '../../components/Head.astro';
 import CardSymbols from './CardSymbols.astro';
 import '../../styles/fonts.css';
 import './game.css';
-interface Props { name: string; title: string; description: string; guide: string; score?: boolean }
-const { name, title, description, guide, score = false } = Astro.props;
+interface Props { name: string; title: string; description: string; guide: string; score?: boolean; cards?: boolean; left?: string; finish?: string; board?: string }
+const { name, title, description, guide, score = false, cards = true, left, finish = 'Finish the game',
+  board = 'Card table. Use the arrow keys to move around, Enter to play a card, and Space to pick one up.' } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
 <head><Head title={title} description={description} /></head>
 <body>
 <BetaBanner slim />
-<header><a href="/" aria-label="ShuffleNook home"><img src="/icon.svg" alt="" width="34" height="34" /></a><h1>{name}</h1>{score && <span><i style="font-style:normal">Score </i><b id="score">0</b></span>}<span><b id="moves">0</b> moves</span><span><b id="time" aria-label="Time">0:00</b></span></header>
-<main><div id="board" role="application" aria-label="Card table. Use the arrow keys to move around, Enter to play a card, and Space to pick one up."></div><button id="finish" hidden>Finish the game</button><div id="say" role="status" hidden></div><div id="live" role="status" class="sr"></div></main>
+<header><a href="/" aria-label="ShuffleNook home"><img src="/icon.svg" alt="" width="34" height="34" /></a><h1>{name}</h1>{score && <span><i style="font-style:normal">Score </i><b id="score">0</b></span>}{left && <span><b id="score">0</b> {left}</span>}<span><b id="moves">0</b> moves</span><span><b id="time" aria-label="Time">0:00</b></span></header>
+<main><div id="board" role="application" aria-label={board}></div><button id="finish" hidden>{finish}</button><div id="say" role="status" hidden></div><div id="live" role="status" class="sr"></div></main>
 <footer><button id="new">New</button><button id="undo">Undo</button><button id="hint">Hint</button><button id="open-menu">Menu</button></footer>
 
 <dialog id="new-game" aria-labelledby="new-title">
@@ -31,14 +32,15 @@ const { name, title, description, guide, score = false } = Astro.props;
 <div id="menu-stats"><p class="stats-for" hidden></p><dl><div><dt>Won</dt><dd data-won></dd></div><div><dt>Win rate</dt><dd data-rate></dd></div><div><dt>Best time</dt><dd data-best></dd></div></dl></div>
 <h3>How to play</h3>
 <p><slot name="how" /> <a href={guide}>Read the full guide</a></p>
-<label>When I tap a card<select id="tap"><option value="auto">Play its best move</option><option value="choose">Let me choose where it goes</option></select></label>
+<slot name="settings" />
+{cards && <label>When I tap a card<select id="tap"><option value="auto">Play its best move</option><option value="choose">Let me choose where it goes</option></select></label>}
 <details><summary>Keyboard shortcuts</summary>
-<dl class="keys"><dt>Arrows</dt><dd>Move around the table</dd><dt>Enter</dt><dd>Play a card's best move</dd><dt>Space</dt><dd>Pick a card up, then arrows and Enter to place it</dd><dt>Esc</dt><dd>Put it back</dd><slot name="keys" /><dt>U</dt><dd>Undo</dd><dt>H</dt><dd>Hint</dd><dt>N</dt><dd>New game</dd><dt>M</dt><dd>Menu</dd></dl></details>
+<dl class="keys"><dt>Arrows</dt><dd>Move around the table</dd>{cards && <><dt>Enter</dt><dd>Play a card's best move</dd><dt>Space</dt><dd>Pick a card up, then arrows and Enter to place it</dd><dt>Esc</dt><dd>Put it back</dd></>}<slot name="keys" /><dt>U</dt><dd>Undo</dd><dt>H</dt><dd>Hint</dd><dt>N</dt><dd>New game</dd><dt>M</dt><dd>Menu</dd></dl></details>
 <div id="this-deal"><h3>Deal <span id="this-number"></span></h3><button id="copy">Copy a link to this deal</button></div>
 <div id="install"><h3>Play offline</h3><p>On iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen. In other browsers, look for Install in the browser menu.</p><button>Install ShuffleNook</button></div>
 <button class="go" id="close-menu" style="margin-top:18px">Back to the game</button>
 </dialog>
-<CardSymbols />
+{cards && <CardSymbols />}
 <slot />
 </body>
 </html>

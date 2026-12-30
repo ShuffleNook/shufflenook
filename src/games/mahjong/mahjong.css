@@ -1,0 +1,14 @@
+.tile{position:absolute;left:0;top:0;width:calc(var(--w) - 1.5px);height:calc(var(--h) - 1.5px);border-radius:calc(var(--w)*.1);background:#fffdf4;cursor:pointer;transition:opacity .22s,scale .22s,translate .12s,box-shadow .12s;
+  /* The tile's edge: ivory, then green, then the shadow it casts */
+  --e:calc(var(--step)/4);
+  box-shadow:inset 0 0 0 1px #d8cdb0,calc(var(--e)*-1) var(--e) 0 #e4dabd,calc(var(--e)*-2) calc(var(--e)*2) 0 #d5c9a6,calc(var(--e)*-3) calc(var(--e)*3) 0 #2f9a66,calc(var(--e)*-4) calc(var(--e)*4) 0 #1f7a4e,calc(var(--e)*-6) calc(var(--e)*6) var(--step) #0007}
+.tile svg{display:block;width:100%;height:100%;pointer-events:none;border-radius:inherit}
+.tile.gone{opacity:0;scale:.7;pointer-events:none}
+.still .tile{transition:none}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.dim .tile.blocked::after{background:#1a3a2b59}
+.tile.picked{translate:calc(var(--step)*.6) calc(var(--step)*-.6)}
+.tile.picked::after{background:#efc76566;box-shadow:inset 0 0 0 3px #a86a00}
+.tile.hint::after{background:#7fd6ff55;box-shadow:inset 0 0 0 3px #1277ad}
+.tile:focus-visible{outline:4px solid var(--brass);outline-offset:0}
+.tile.no svg{animation:no .25s}
