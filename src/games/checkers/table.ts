@@ -109,7 +109,7 @@ export class CheckersTable implements Surface<Game, Move> {
     this.path = [];
     this.hinted = [];
     const isNext = log.length === before.length + 1 && before.every((m, i) => m === log[i]);
-    const facing: Side = !friend ? side : this.turning && !over ? pos.turn : log.length ? this.side : 1;
+    const facing: Side = !friend ? side : !this.turning ? 1 : over ? this.side : pos.turn;
     // A friend's turn starts after the move has been shown, so the board turns then
     const later = friend && animate && isNext && facing !== this.side;
     if (!later) this.face(facing);

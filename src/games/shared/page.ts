@@ -135,6 +135,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     $('time').textContent = clock(game.seconds);
     $<HTMLButtonElement>('undo').disabled = !(spec.canUndo?.(game) ?? game.log.length) || over() || finishing;
     $('hint').hidden = !canHint();
+    for (const el of menu.querySelectorAll<HTMLElement>('[data-hint-key]')) el.hidden = !canHint();
     $('finish').hidden = finishing || !spec.canFinish(game);
     save();
     if (spec.reply && !over() && !asking) void waitForReply(spec.reply);
