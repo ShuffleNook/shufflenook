@@ -20,3 +20,12 @@
 .turn::before{content:"";width:16px;height:16px;border-radius:50%;background:#c21d2b;box-shadow:inset 0 0 0 2px #ffffff40}
 .turn.white::before{background:#f3e6c8;box-shadow:inset 0 0 0 2px #0002}
 @media(max-aspect-ratio:1/1){.turn{left:50%;top:max(6px,2vh);transform:translateX(-50%);white-space:nowrap}}
+.colors{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:0;margin:0 0 6px;padding:0}
+.colors legend{padding:0;margin-bottom:6px;font-size:15px}
+.colors label{position:relative;display:flex;align-items:center;gap:8px;height:48px;margin:0;padding:0 10px;border:2px solid #cfc6b4;border-radius:8px;cursor:pointer;white-space:nowrap}
+.colors label:has(:checked){border-color:var(--felt);background:#e3f0e6;font-weight:600}
+.colors label:focus-within:has(:focus-visible){outline:3px solid #a81f30;outline-offset:2px}
+.colors input{position:absolute;width:1px;height:1px;opacity:0}
+.colors i{flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 3px #ffffff38,0 1px 2px #0006}
+.colors .red{background:#b3121f}
+.colors .white{background:#f3e6c8;box-shadow:inset 0 0 0 3px #0000001c,0 1px 2px #0006}

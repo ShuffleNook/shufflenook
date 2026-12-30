@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boardAfter, columnOf, count, isJump, legalMoves, movesFor, play, replay, result, rowOf, squareAt, start, type Board, type Move, type Piece, type Position, type Side } from '../src/games/checkers/engine.ts';
-import { fromSave, makeMove, newGame, toSave, undo, type Game } from '../src/games/checkers/game.ts';
+import { boardAfter, columnOf, count, isJump, legalMoves, movesFor, opposite, play, replay, result, rowOf, squareAt, start, type Board, type Move, type Piece, type Position, type Side } from '../src/games/checkers/engine.ts';
+import { canUndo, fromSave, makeMove, newGame, toSave, undo, type Game } from '../src/games/checkers/game.ts';
 import { step } from '../src/games/checkers/path.ts';
 import { choose, SKILLS, type Skill } from '../src/games/checkers/player.ts';
 
@@ -178,4 +178,34 @@ test('tapping every square of any move plays exactly that move', () => {
     if (moves.length === 1) assert.deepEqual(tapped(moves, [from, moves[0][moves[0].length - 1]]), moves[0], 'one tap is enough');
   }
   assert.ok(shared > 50, `only ${shared} boards had moves that end on the same square`);
+});
+
+test('playing white: the computer goes first, and undo leaves its opening move', () => {
+  let g = newGame(1, -1);
+  assert.ok(!canUndo(g));
+  g = makeMove(g, legalMoves(g.pos)[0])!;
+  assert.equal(g.moves, 0, "the computer's move isn't counted");
+  assert.ok(!canUndo(g) && undo(g) === null);
+  const opening = g.log.slice();
+  g = makeMove(g, legalMoves(g.pos)[0])!;
+  assert.equal(g.moves, 1);
+  assert.deepEqual(undo(g)!.log, opening, 'while the computer is thinking');
+  g = makeMove(g, legalMoves(g.pos)[0])!;
+  assert.deepEqual(undo(g)!.log, opening);
+  assert.equal(undo(g)!.pos.turn, -1);
+  assert.deepEqual(fromSave(store(toSave(g))), g);
+});
+
+test('saves from before there was a choice of color are red', () => {
+  const { side, ...old } = store(toSave(played(12)));
+  assert.equal(side, 1);
+  assert.equal(fromSave(old)!.side, 1);
+  for (const bad of [0, 2, 'white', null]) assert.equal(fromSave({ ...old, side: bad }), null);
+});
+
+test('turning the board around swaps the two sides', () => {
+  for (let s = 0; s < 32; s++) {
+    assert.equal(opposite(opposite(s)), s);
+    assert.deepEqual([rowOf(opposite(s)), columnOf(opposite(s))], [7 - rowOf(s), 7 - columnOf(s)]);
+  }
 });

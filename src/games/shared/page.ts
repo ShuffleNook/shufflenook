@@ -14,6 +14,7 @@ export interface GameState {
   seconds: number;
   /** Already in the played and won totals, so a restart doesn't count again */
   counted: boolean;
+  /** The result is already in the totals too */
   wonCounted: boolean;
 }
 
@@ -58,6 +59,9 @@ export interface GameSpec<G extends GameState, M, S> {
   isWon(game: G): boolean;
   /** For games that can also be lost or drawn */
   isOver?(game: G): boolean;
+  isDraw?(game: G): boolean;
+  /** Only needed if there can be moves that aren't the player's to take back */
+  canUndo?(game: G): boolean;
   /** The other side's move, or null if it's the player's turn or the signal stopped it */
   reply?(game: G, signal: AbortSignal): Promise<M | null>;
   canFinish(game: G): boolean;
@@ -120,7 +124,7 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     if (spec.score) $('score').textContent = String(spec.score(game));
     $('moves').textContent = String(game.moves);
     $('time').textContent = clock(game.seconds);
-    $<HTMLButtonElement>('undo').disabled = !game.log.length || over() || finishing;
+    $<HTMLButtonElement>('undo').disabled = !(spec.canUndo?.(game) ?? game.log.length) || over() || finishing;
     $('finish').hidden = finishing || !spec.canFinish(game);
     save();
     if (spec.reply && !over()) void waitForReply(spec.reply);
@@ -150,12 +154,12 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
 
   function end() {
     $('say').hidden = true;
-    if (spec.isWon(game)) {
-      let s = withBest(stats(), game.seconds);
-      if (!game.wonCounted) s = { ...s, won: s.won + 1 };
-      write(statsKey(), s);
-      game = { ...game, wonCounted: true };
-    }
+    const how = spec.isWon(game) ? 'won' : spec.isDraw?.(game) ? 'drawn' : 'lost';
+    let s = stats();
+    if (how === 'won') s = withBest(s, game.seconds);
+    if (!game.wonCounted) s = { ...s, [how]: s[how] + 1 };
+    write(statsKey(), s);
+    game = { ...game, wonCounted: true };
     finishing = false;
     save();
     const finished = game;
@@ -218,9 +222,10 @@ export function runPage<G extends GameState, M, S>(spec: GameSpec<G, M, S>) {
     const label = root.querySelector<HTMLElement>('.stats-for')!;
     label.textContent = spec.text.stats?.(game) ?? '';
     label.hidden = !label.textContent;
-    root.querySelector('[data-won]')!.textContent = String(s.won);
-    root.querySelector('[data-rate]')!.textContent = winRate(s);
-    root.querySelector('[data-best]')!.textContent = s.best ? clock(s.best) : '–';
+    const shown: Record<string, string> = {
+      won: String(s.won), lost: String(s.lost), drawn: String(s.drawn), rate: winRate(s), best: s.best ? clock(s.best) : '–',
+    };
+    for (const el of root.querySelectorAll<HTMLElement>('[data-stat]')) el.textContent = shown[el.dataset.stat!];
   }
 
   const dealInput = $<HTMLInputElement>('deal-number');

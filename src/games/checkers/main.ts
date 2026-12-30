@@ -2,51 +2,69 @@
 import { runPage } from '../shared/page.ts';
 import { clock } from '../shared/stats.ts';
 import { read } from '../shared/storage.ts';
-import { result, type Move } from './engine.ts';
-import { fromSave, isLevel, makeMove, newGame, toSave, undo, type Game } from './game.ts';
+import { result, type Move, type Side } from './engine.ts';
+import { canUndo, fromSave, isLevel, makeMove, newGame, toSave, undo, type Game } from './game.ts';
 import { SAVE_KEY, STATS_KEYS } from './keys.ts';
 import { BEST, SKILLS } from './player.ts';
 import { CheckersTable } from './table.ts';
 import { think } from './think.ts';
 
 const LEVELS = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+const WINNER = { red: 1, white: -1, draw: 0 };
+const outcome = (g: Game) => { const how = result(g.pos); return how && WINNER[how] * g.side; };
+
+// The color picker in the New game box
+const colors = [...document.querySelectorAll<HTMLInputElement>('input[name=color]')];
+const chosen = (): Side => (colors.find((c) => c.checked)?.value === 'white' ? -1 : 1);
+const choose = (side: Side) => { for (const c of colors) c.checked = (c.value === 'white') === (side === -1); };
+
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 runPage<Game, Move, Move>({
-  surface: (board, controls) => new CheckersTable(board, controls),
+  surface(board, controls) {
+    // If the box is closed without starting a game, go back to the color being played
+    document.getElementById('new-game')!.addEventListener('close', () => choose(controls.game().side));
+    return new CheckersTable(board, controls);
+  },
   saveKey: SAVE_KEY,
   statsKey: (g) => STATS_KEYS[g.level],
-  load: () => fromSave(read(SAVE_KEY)),
+  load() {
+    const saved = fromSave(read(SAVE_KEY));
+    if (saved) choose(saved.side);
+    return saved;
+  },
   toSave,
   random: () => 1, // there are no deals to pick from
-  create: (_, level) => newGame(isLevel(level) ? level : 1),
+  create: (_, level) => newGame(isLevel(level) ? level : 1, chosen()),
   variant: (g) => g.level,
-  restart: (g) => newGame(g.level),
+  restart: (g) => newGame(g.level, g.side),
   move: makeMove,
   undo,
-  isWon: (g) => result(g.pos) === 'red',
-  isOver: (g) => result(g.pos) !== null,
+  canUndo,
+  isWon: (g) => outcome(g) === 1,
+  isOver: (g) => outcome(g) !== null,
+  isDraw: (g) => outcome(g) === 0,
   canFinish: () => false,
   finishingMove: () => null,
   hash: () => '',
   parseHash: () => null,
 
   async reply(g, signal) {
-    if (g.pos.turn === 1) return null;
+    if (g.pos.turn === g.side) return null;
     // Think while the player's move is still being shown, then take a moment so it's easy to follow
-    const last = g.log[g.log.length - 1];
-    const [move] = await Promise.all([think(g.pos, SKILLS[g.level], signal), pause(350 + 330 * (last.length - 1))]);
+    const last = g.log.at(-1);
+    const [move] = await Promise.all([think(g.pos, SKILLS[g.level], signal), pause(last ? 350 + 330 * (last.length - 1) : 900)]);
     return move;
   },
   async hint(g, signal) {
-    if (g.pos.turn !== 1) return {};
+    if (g.pos.turn !== g.side) return {};
     const move = await think(g.pos, BEST, signal);
     return move && { spot: move };
   },
   text: {
-    newGame: 'You play red and move first. Pick how well the computer plays.',
+    newGame: 'Pick a color, then how well the computer plays.',
     stats: (g) => `On ${LEVELS[g.level]}`,
-    over: (g) => ({ red: 'You won!', white: 'White wins', draw: "It's a draw" })[result(g.pos)!],
+    over: (g) => (outcome(g) === 1 ? 'You won!' : { red: 'Red wins', white: 'White wins', draw: "It's a draw" }[result(g.pos)!]),
     won: (g) => (result(g.pos) === 'draw' ? 'Nobody was getting anywhere. ' : '') + `That was ${LEVELS[g.level]}, in ${clock(g.seconds)} and ${g.moves} ${g.moves === 1 ? 'move' : 'moves'}.`,
     link: () => '',
   },

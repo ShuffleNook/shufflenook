@@ -2,14 +2,14 @@
 // and always keeps a button on every dark square, for keyboards, screen readers and the plain board.
 import type { Controls, Surface } from '../shared/page.ts';
 import { setting } from '../shared/storage.ts';
-import { columnOf, isJump, legalMoves, result, rowOf, squareAt, type Board, type Move, type Piece } from './engine.ts';
+import { columnOf, isJump, legalMoves, opposite, result, rowOf, squareAt, type Board, type Move, type Piece, type Side } from './engine.ts';
 import type { Game } from './game.ts';
 import { movesAlong, step } from './path.ts';
 import type { CheckersScene, Marks } from './scene.ts';
 
 const CROWN = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25h18l2.500-15-7 6L16 6l-4.500 10-7-6z" fill="#efb52c" stroke="#7a4d05" stroke-width="1.500"/></svg>';
 const nameOf = (piece: Piece) => (piece ? `${piece > 0 ? 'red' : 'white'}${Math.abs(piece) === 2 ? ' king' : ''}` : 'empty');
-const placeOf = (s: number) => `row ${rowOf(s) + 1}, column ${columnOf(s) + 1}`;
+const COLORS = { 1: 'Red', [-1]: 'White' } as Record<Side, string>;
 
 export class CheckersTable implements Surface<Game, Move> {
   locked = false;
@@ -18,6 +18,11 @@ export class CheckersTable implements Surface<Game, Move> {
   private view = 'angle';
   private loading = false;
   private log: Move[] = [];
+  private boardBefore: Board = [];
+  /** The player's color. Playing white turns the board around, so the player's pieces are always nearest. */
+  private side: Side = 1;
+  private spot = (s: number) => (this.side === 1 ? s : opposite(s));
+  private placeOf = (s: number) => `row ${rowOf(this.spot(s)) + 1}, column ${columnOf(this.spot(s)) + 1}`;
   private picked: number | null = null;
   /** The squares tapped so far, starting with the piece's own, when there's more than one way to jump */
   private path: number[] = [];
@@ -63,6 +68,7 @@ export class CheckersTable implements Surface<Game, Move> {
         const { CheckersScene } = await import('./scene.ts');
         this.scene = new CheckersScene(this.board);
         this.scene.stage.onCamera = () => this.line();
+        this.scene.flipped = this.side === -1;
         this.scene.set(this.controls.game().pos.board);
       } catch {
         this.scene = null; // too old, or 3D is turned off
@@ -77,22 +83,30 @@ export class CheckersTable implements Surface<Game, Move> {
   }
   private get solid() { return this.board.classList.contains('plain') ? null : this.scene; }
 
-  draw({ pos, log }: Game, animate: boolean) {
+  draw({ pos, log, side }: Game, animate: boolean) {
     const { scene } = this, before = this.log;
+    const turned = side !== this.side;
+    if (turned) {
+      this.side = side;
+      this.cursor = opposite(this.cursor);
+      if (scene) scene.flipped = side === -1;
+      this.line();
+    }
     this.drag = null;
     this.picked = null;
     this.path = [];
     this.hinted = [];
-    const isNext = log.length === before.length + 1 && before.every((m, i) => m === log[i]);
+    const isNext = !turned && log.length === before.length + 1 && before.every((m, i) => m === log[i]);
     if (animate && isNext && scene) void scene.move(this.boardBefore, log[log.length - 1]);
     else scene?.set(pos.board);
-    if (isNext && pos.turn === 1) {
+    if (isNext && pos.turn === side) {
       const move = log[log.length - 1], taken = isJump(move) ? move.length - 1 : 0;
-      this.controls.say(`White moves from ${placeOf(move[0])} to ${placeOf(move[move.length - 1])}${taken ? ` and takes ${taken}` : ''}.`);
+      this.controls.say(`${COLORS[-side as Side]} moves from ${this.placeOf(move[0])} to ${this.placeOf(move[move.length - 1])}${taken ? ` and takes ${taken}` : ''}.`);
     }
-    const how = result(pos);
-    this.status.textContent = how ? { red: 'You won!', white: 'White wins', draw: "It's a draw" }[how] : pos.turn === 1 ? 'Your turn' : 'White is thinking…';
-    this.status.classList.toggle('white', how ? how === 'white' : pos.turn === -1);
+    const how = result(pos), turn: Side = how === 'red' ? 1 : how === 'white' ? -1 : pos.turn;
+    this.status.textContent = how === 'draw' ? "It's a draw" : how ? (turn === side ? 'You won!' : `${COLORS[turn]} wins`)
+      : turn === side ? 'Your turn' : `${COLORS[turn]} is thinking…`;
+    this.status.classList.toggle('white', turn === -1);
     this.log = log;
     this.boardBefore = pos.board;
     this.squares.forEach((el, s) => {
@@ -101,7 +115,6 @@ export class CheckersTable implements Surface<Game, Move> {
     });
     this.mark();
   }
-  private boardBefore: Board = [];
 
   hint(move: Move) {
     this.pick(null);
@@ -109,21 +122,21 @@ export class CheckersTable implements Surface<Game, Move> {
     this.mark();
     clearTimeout(this.hintTimer);
     this.hintTimer = window.setTimeout(() => { this.hinted = []; this.mark(); }, 2600);
-    return `Try ${placeOf(move[0])} to ${placeOf(move[move.length - 1])}.`;
+    return `Try ${this.placeOf(move[0])} to ${this.placeOf(move[move.length - 1])}.`;
   }
 
-  celebrate({ pos, log }: Game) {
+  celebrate({ pos, log, side }: Game) {
     const last = log[log.length - 1], wait = 350 * (last.length - 1);
-    const how = result(pos);
-    if (how !== 'draw') setTimeout(() => this.scene?.celebrate(how === 'red' ? 1 : -1), wait);
-    return wait + (how === 'red' ? 2300 : 1500);
+    const how = result(pos), winner = how === 'red' ? 1 : -1;
+    if (how !== 'draw') setTimeout(() => this.scene?.celebrate(winner), wait);
+    return wait + (how !== 'draw' && winner === side ? 2300 : 1500);
   }
 
   // ---- What can move ----
 
   private moves() {
     const { pos } = this.controls.game();
-    return pos.turn === 1 && !result(pos) ? legalMoves(pos) : [];
+    return pos.turn === this.side && !result(pos) ? legalMoves(pos) : [];
   }
   /** Moves for the piece picked up that go through every square tapped so far */
   private open() {
@@ -135,7 +148,7 @@ export class CheckersTable implements Surface<Game, Move> {
     const ends = open.map((m) => m[m.length - 1]);
     const last = log[log.length - 1];
     const marks: Marks = {
-      last: last && pos.turn === 1 ? [last[0], last[last.length - 1]] : [],
+      last: last && pos.turn === this.side ? [last[0], last[last.length - 1]] : [],
       ringed: this.picked === null && moves.length && isJump(moves[0]) ? [...new Set(moves.map((m) => m[0]))] : [],
       targets: [...new Set(ends)],
       // Only worth showing when there's a choice of path
@@ -148,7 +161,7 @@ export class CheckersTable implements Surface<Game, Move> {
       const state = [marks.last.includes(s) && 'last', marks.ringed.includes(s) && 'ringed', marks.targets.includes(s) && 'target',
         marks.through.includes(s) && 'through', marks.hint.includes(s) && 'hint', (marks.picked === s || marks.path.includes(s)) && 'picked'].filter(Boolean);
       el.className = state.join(' ');
-      el.setAttribute('aria-label', `${marks.targets.includes(s) ? 'Move to ' : ''}${placeOf(s)}, ${nameOf(pos.board[s])}${marks.ringed.includes(s) ? ', has to jump' : ''}`);
+      el.setAttribute('aria-label', `${marks.targets.includes(s) ? 'Move to ' : ''}${this.placeOf(s)}, ${nameOf(pos.board[s])}${marks.ringed.includes(s) ? ', has to jump' : ''}`);
       el.setAttribute('aria-pressed', String(marks.picked === s));
       el.tabIndex = s === this.cursor ? 0 : -1;
     });
@@ -167,7 +180,7 @@ export class CheckersTable implements Surface<Game, Move> {
     this.focus(square, this.board.contains(document.activeElement));
     if (!moves.length) return;
     if (this.picked !== null && this.go(square)) return;
-    if (pos.board[square] <= 0) return this.pick(null);
+    if (pos.board[square] * this.side <= 0) return this.pick(null);
     if (square === this.picked) return this.pick(null);
     if (!moves.some((m) => m[0] === square)) {
       this.pick(null);
@@ -186,7 +199,7 @@ export class CheckersTable implements Surface<Game, Move> {
     else {
       this.path = next.path;
       this.mark();
-      this.controls.say(`Going through ${placeOf(square)}.`);
+      this.controls.say(`Going through ${this.placeOf(square)}.`);
     }
     return true;
   }
@@ -256,12 +269,12 @@ export class CheckersTable implements Surface<Game, Move> {
 
   private onKey = (ev: KeyboardEvent) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const row = rowOf(this.cursor), column = columnOf(this.cursor);
+    const at = this.spot(this.cursor), row = rowOf(at), column = columnOf(at);
     // Dark squares are every other one, so up and down lean to the side they can
     const next = { ArrowLeft: squareAt(row, column - 2), ArrowRight: squareAt(row, column + 2),
       ArrowUp: Math.max(squareAt(row - 1, column - 1), row % 2 ? squareAt(row - 1, column + 1) : -1),
       ArrowDown: Math.max(squareAt(row + 1, column - 1), row % 2 ? squareAt(row + 1, column + 1) : -1) }[ev.key];
-    if (next !== undefined) { if (next >= 0) this.focus(next, true); }
+    if (next !== undefined) { if (next >= 0) this.focus(this.spot(next), true); }
     else if (ev.key === 'Enter' || ev.key === ' ') this.tap(this.cursor);
     else if (ev.key === 'Escape' && this.picked !== null) this.pick(null);
     else return;
@@ -278,7 +291,7 @@ export class CheckersTable implements Surface<Game, Move> {
     const left = (width - side * 8) / 2, top = (height - side * 8) / 2;
     this.board.style.setProperty('--side', `${side}px`);
     this.squares.forEach((el, s) => {
-      const [x, y, w, h] = solid ? solid.box(s) : [left + columnOf(s) * side, top + rowOf(s) * side, side, side];
+      const [x, y, w, h] = solid ? solid.box(s) : [left + columnOf(this.spot(s)) * side, top + rowOf(this.spot(s)) * side, side, side];
       Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
     });
   }

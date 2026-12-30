@@ -62,8 +62,9 @@ test('restarting keeps the deal from counting twice', () => {
 });
 
 test('stats survive bad data', () => {
-  assert.deepEqual(parseStats('no'), { played: 0, won: 0, best: 0 });
-  assert.deepEqual(parseStats({ played: 1, won: 3, best: -4 }), { played: 3, won: 3, best: 0 });
+  assert.deepEqual(parseStats('no'), { played: 0, won: 0, lost: 0, drawn: 0, best: 0 });
+  assert.deepEqual(parseStats({ played: 1, won: 3, best: -4 }), { played: 3, won: 3, lost: 0, drawn: 0, best: 0 });
+  assert.deepEqual(parseStats({ played: 2, won: 1, lost: 3, drawn: 1.5, best: 9 }), { played: 5, won: 1, lost: 3, drawn: 1, best: 9 });
   assert.equal(withBest(parseStats({ best: 90 }), 60).best, 60);
   assert.equal(withBest(parseStats({ best: 90 }), 0).best, 1, 'an instant win does not erase the best time');
 });

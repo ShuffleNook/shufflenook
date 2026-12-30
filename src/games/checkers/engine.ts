@@ -1,6 +1,6 @@
 // American checkers rules. Nothing here touches the page, so it runs in tests and could run on a server.
 
-/** 1 is a red man and 2 a red king, -1 and -2 are white, 0 is empty. Red is the player and starts at the bottom. */
+/** 1 is a red man and 2 a red king, -1 and -2 are white, 0 is empty. Red starts at the bottom and moves first. */
 export type Piece = -2 | -1 | 0 | 1 | 2;
 export type Side = 1 | -1;
 /** The 32 dark squares, left to right and top to bottom */
@@ -20,6 +20,9 @@ export const rowOf = (square: number) => square >> 2;
 export const columnOf = (square: number) => (square % 4) * 2 + (rowOf(square) % 2 ? 0 : 1);
 export const squareAt = (row: number, column: number) =>
   row >= 0 && row < 8 && column >= 0 && column < 8 && (row + column) % 2 === 1 ? row * 4 + (column >> 1) : -1;
+
+/** The square in the same place when the board is turned around */
+export const opposite = (square: number) => 31 - square;
 
 // Directions 0 and 1 go up the board, the way red men move. 2 and 3 go down.
 const DIRECTIONS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
