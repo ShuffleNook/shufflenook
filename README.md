@@ -80,7 +80,7 @@ Drafts show in `npm run dev` but aren't built. Remove `draft: true` to include t
 1. A folder in `src/games/` with its rules, and a `main.ts` that describes the game to `runPage`. `src/games/freecell/` is a good one to copy, or `src/games/spider/` for a game with two decks.
 2. A page in `src/pages/` that uses `GamePage.astro`.
 3. Tests for its rules and saved games.
-4. A link on the home page and a how-to post.
+4. A line in the home page's game list, and in the list of games in its script, plus a how-to post.
 
 ## Things to keep stable
 

@@ -6,8 +6,8 @@ const posts = (await getPosts()).slice(0, 2);
 <Base title="ShuffleNook: classic games, free for everyone" description="Classic card and board games, free to play in your browser. No ads, no charge and no account. Start with solitaire.">
 <section class="in hero">
 <div><h1>Classic games, free for everyone</h1>
-<p>Play solitaire, FreeCell and Spider right in your browser. No ads, no charge and no account.</p>
-<div class="gos"><a class="go" id="solitaire" href="/solitaire">Play solitaire</a><a class="go alt" id="freecell" href="/freecell">Play FreeCell</a><a class="go alt" id="spider" href="/spider">Play Spider</a></div>
+<p>Play them right in your browser. No ads, no charge and no account.</p>
+<div class="gos"><a class="go" id="play" href="/solitaire">Play solitaire</a><a class="go alt" href="#games">See all games</a></div>
 <p id="past" hidden></p></div>
 <svg viewBox="0 0 640 500" role="img" aria-label="A lamplit game table in an alcove, with playing cards, a chess pawn and poker chips">
 <defs>
@@ -41,7 +41,7 @@ const posts = (await getPosts()).slice(0, 2);
 <g style="--c:#d2303f;--c2:#8d1522"><use href="#chip" x="434" y="396" width="92" height="46"/></g><g style="--c:#2d57a8;--c2:#1c3872"><use href="#chip" x="438" y="382" width="92" height="46"/></g><g style="--c:#d2303f;--c2:#8d1522"><use href="#chip" x="433" y="368" width="92" height="46"/></g><g style="--c:#2a2a33;--c2:#101015"><use href="#chip" x="436" y="354" width="92" height="46"/></g>
 </g></svg>
 </section>
-<section class="felt" id="games"><div class="in"><h2>What's on the table</h2><p>Solitaire, FreeCell and Spider are ready now. The rest are planned, and we'll add them one at a time.</p>
+<section class="felt" id="games"><div class="in"><h2>What's on the table</h2><p>Games with a button are ready to play. The rest are planned, and we'll add them one at a time.</p>
 <div class="set">
 <section><svg viewBox="0 0 90 64" aria-hidden="true"><g transform="rotate(-12 30 60)"><rect x="8" y="6" width="40" height="56" rx="5" fill="#a81f30"/><rect x="12" y="10" width="32" height="48" rx="3" fill="none" stroke="#fff8" stroke-width="2"/></g><g transform="rotate(9 50 60)"><rect x="36" y="5" width="40" height="56" rx="5" fill="#fff" stroke="#cfc5b0"/><use href="#sp" x="43" y="20" width="26" height="26"/></g></svg>
 <h3>Card games</h3><ul class="x"><li class="on">Solitaire <a href="/solitaire" aria-label="Play solitaire">Play</a></li><li class="on">FreeCell <a href="/freecell" aria-label="Play FreeCell">Play</a></li><li class="on">Spider <a href="/spider" aria-label="Play Spider">Play</a></li></ul><ul style="margin:0"><li>Hearts</li><li>Spades</li><li>Gin rummy</li><li>Cribbage</li></ul></section>
@@ -94,12 +94,13 @@ li.on a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;bo
 .news :focus-visible{outline-color:#a81f30}
 </style>
 <script>
-// Offer to pick up saved games, and show the player's own record
-import { read } from '../games/shared/storage.ts';
+// Offer the game played last, mark the ones in progress, and show the player's own record
+import { LAST_GAME_KEY, read } from '../games/shared/storage.ts';
 import { parseStats } from '../games/shared/stats.ts';
 import * as solitaire from '../games/solitaire/keys.ts';
 import * as freecell from '../games/freecell/keys.ts';
 import * as spider from '../games/spider/keys.ts';
+const last = read(LAST_GAME_KEY);
 let won = 0;
 const games: [id: string, name: string, save: string, stats: string[]][] = [
   ['solitaire', 'solitaire', solitaire.SAVE_KEY, [solitaire.STATS_KEY]],
@@ -108,7 +109,15 @@ const games: [id: string, name: string, save: string, stats: string[]][] = [
 ];
 for (const [id, name, save, stats] of games) {
   const saved = read(save) as { inProgress?: unknown } | null;
-  if (saved?.inProgress === true) document.getElementById(id)!.textContent = `Continue ${name}`;
+  const verb = saved?.inProgress === true ? 'Continue' : 'Play';
+  const button = document.querySelector(`#games a[href="/${id}"]`)!;
+  button.textContent = verb;
+  button.setAttribute('aria-label', `${verb} ${name}`);
+  if (id === last) {
+    const play = document.getElementById('play') as HTMLAnchorElement;
+    play.textContent = `${verb} ${name}`;
+    play.href = `/${id}`;
+  }
   for (const key of stats) won += parseStats(read(key)).won;
 }
 if (won) {

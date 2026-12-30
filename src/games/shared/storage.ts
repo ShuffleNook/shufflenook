@@ -14,3 +14,6 @@ export function write(key: string, value: unknown) {
     // Play on without saving
   }
 }
+
+/** Which game the player made a move in last, such as 'spider' */
+export const LAST_GAME_KEY = 'shufflenook-last-game';

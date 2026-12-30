@@ -4,7 +4,7 @@ import { isDealNumber, MAX_DEAL } from './cards.ts';
 import { HintRequest } from './hint-request.ts';
 import { setUpInstall } from './install.ts';
 import { clock, parseStats, winRate, withBest } from './stats.ts';
-import { read, write } from './storage.ts';
+import { LAST_GAME_KEY, read, write } from './storage.ts';
 import { CardTable, type Piles, type TableOptions } from './table.ts';
 
 const SETTINGS_KEY = 'shufflenook-settings';
@@ -124,6 +124,7 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
       write(statsKey(), { ...s, played: s.played + 1 });
       next = { ...next, counted: true };
     }
+    write(LAST_GAME_KEY, location.pathname.replace(/^\/|\.html$/g, '')); // for the home page's Play button
     const news = spec.news?.(game, next);
     show(next);
     if (won()) win();
