@@ -26,6 +26,7 @@ runPage<Game, rules.Move>({
   hash: (g) => dealHash(g.number),
   parseHash: parseDealHash,
   text: {
+    thinking: 'Looking for a way to win…',
     newGame: 'Every random deal can be won.',
     won: (g) => `Deal ${g.number} in ${clock(g.seconds)} and ${g.moves} moves.`,
     link: ({ number }) => `This link is for deal ${number}.`,
@@ -37,11 +38,7 @@ runPage<Game, rules.Move>({
     return to === null ? 'nowhere' : [i, k, to];
   },
 
-  hint: (g) => hint(g.pos, () => {
-    const el = document.getElementById('say')!;
-    el.textContent = 'Looking for a way to win…';
-    el.hidden = false;
-  }),
+  hint: (g, signal) => hint(g.pos, signal),
 
   table: (game) => ({
     slots: [

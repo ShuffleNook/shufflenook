@@ -1,6 +1,7 @@
 // Runs a card game's page: toolbar, dialogs, timer, stats, saving, links and hints.
 // Each game describes itself with a GameSpec. See solitaire/main.ts and freecell/main.ts.
 import { isDealNumber, MAX_DEAL } from './cards.ts';
+import { HintRequest } from './hint-request.ts';
 import { setUpInstall } from './install.ts';
 import { clock, parseStats, winRate, withBest } from './stats.ts';
 import { read, write } from './storage.ts';
@@ -38,7 +39,8 @@ export interface GameSpec<G extends GameState, M> {
   isWon(game: G): boolean;
   canFinish(game: G): boolean;
   finishingMove(game: G): M | null;
-  hint(game: G): Hint | Promise<Hint>;
+  /** A slow search should stop when the signal says the board has changed, and give null */
+  hint(game: G, signal: AbortSignal): Hint | Promise<Hint | null>;
   piles(game: G): Piles;
   table(game: () => G): Omit<TableOptions, 'tap' | 'move' | 'say'>;
   /** What tapping a card does: a move, 'nowhere' to shake it, or null for nothing */
@@ -48,7 +50,7 @@ export interface GameSpec<G extends GameState, M> {
   keys?: Record<string, M>;
   hash(game: G): string;
   parseHash(hash: string): DealLink | null;
-  text: { newGame: string; won(game: G): string; link(link: DealLink): string };
+  text: { /** Shown if a hint takes a while */ thinking?: string; newGame: string; won(game: G): string; link(link: DealLink): string };
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -71,6 +73,12 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
     sayTimer = window.setTimeout(() => { el.hidden = true; }, 1800 + message.length * 35);
   }
 
+  const hints = new HintRequest<Hint>((on) => {
+    clearTimeout(sayTimer);
+    $('say').textContent = spec.text.thinking ?? 'Thinking…';
+    $('say').hidden = !on;
+  });
+
   const table = new CardTable($('board'), {
     ...spec.table(() => game),
     tap(pile, index) {
@@ -89,6 +97,7 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
   const stats = () => parseStats(read(spec.statsKey));
 
   function show(next: G, animate = true) {
+    hints.cancel(); // whatever it was looking at has changed
     game = next;
     table.draw(spec.piles(game), animate);
     if (spec.score) $('score').textContent = String(spec.score(game));
@@ -153,11 +162,10 @@ export function runPage<G extends GameState, M>(spec: GameSpec<G, M>) {
 
   async function showHint() {
     if (finishing || won()) return;
-    const asked = game;
-    const { spot, message } = await spec.hint(game);
-    // The clock replaces the game object every second, so compare the moves
-    if (game.log !== asked.log || finishing) return;
-    if (message) say(message); else $('say').hidden = true;
+    const found = await hints.ask((signal) => spec.hint(game, signal));
+    if (!found) return;
+    const { spot, message } = found;
+    if (message) say(message);
     if (!spot) return;
     table.hint(...spot);
     const [from, index, to] = spot;
